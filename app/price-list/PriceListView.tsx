@@ -17,96 +17,27 @@ type City = {
   phases: Phase[];
 };
 
-type StateGroup = {
+/** States and cities from the admin panel (Price Lists > Cities), with each city's active lists. */
+export type StateGroup = {
   state: string;
   cities: City[];
 };
-// { name: 'Phase 2 & 3', link: '/price-list/purnea-phase-2-3/' }, { name: 'Phase 2 Flats', link: '/price-list/purnea-phase-2-flats/' }, { name: 'Phase 4 Flats (1 & 3 BHK)', link: '/price-list/purnea-phase-4-flats-1-3-bhk/' }, { name: 'Phase 4 Flats (2 BHK)', link: '/price-list/purnea-phase-4-flats-2-bhk/' }, { name: 'Phase 4 Bungalows', link: '/price-list/purnea-phase-4-bungalows/' }, { name: 'Phase 4, 01 Ext. Flats', link: '/price-list/purnea-phase-4-01-ext-flats/' }, { name: 'Phase 4, 01 Ext. Bungalows', link: '/price-list/purnea-phase-4-01-ext-bungalows/' 
-const PRICE_LIST_DATA: StateGroup[] = [
-  {
-    state: 'Bihar',
-    cities: [
-      { name: 'Ara', phases: [{ name: 'Phase 02 Ext', link: '/price-list/ara-phase-02-ext/' }, { name: 'Phase 04', link: '/price-list/ara-phase-4/' }] },
-      { name: 'Aurangabad', phases: [{ name: 'Phase 02', link: '/price-list/aurangabad-project-2/' }, { name: 'Phase 04', link: '/price-list/aurangabad-project-4/' }] },
-      { name: 'Dehri on Sone', phases: [{ name: 'Phase 03', link: '/price-list/dehri-on-sone-project-3/' }] },
-      { name: 'Katihar', phases: [{ name: 'Phase 02', link: '/price-list/katihar-phase-2/' }] },
-      { name: 'Purnea', phases: [] },
-      { name: 'Gaya', phases: [] },
-      { name: 'Patna', phases: [] },
-      { name: 'Muzaffarpur', phases: [] },
-      { name: 'Banka', phases: [] },
-      { name: 'Begusarai', phases: [] },
-      { name: 'Bettiah', phases: [] },
-      { name: 'Bhagalpur', phases: [] },
-      { name: 'Buxar', phases: [] },
-      { name: 'Chhapra', phases: [] },
-      { name: 'Biharsarif', phases: [] },
-      { name: 'Darbhanga', phases: [] },
-      { name: 'Hajipur', phases: [] },
-      { name: 'Jehanabad', phases: [] },
-      { name: 'Madhubani', phases: [] },
-      { name: 'Motihari', phases: [] },
-      { name: 'Munger', phases: [] },
-      { name: 'Saharsa', phases: [] },
-      { name: 'Samastipur', phases: [] },
-      { name: 'Sasaram', phases: [] },
-      { name: 'Raxaul', phases: [] },
-      { name: 'Siwan', phases: [] },
-      { name: 'Sitamarhi', phases: [] },
-    ],
-  },
-  {
-    state: 'Jharkhand',
-    cities: [
-      { name: 'Bokaro', phases: [] },
-      { name: 'Deoghar', phases: [] },
-      { name: 'Dhanbad', phases: [] },
-      { name: 'Giridih', phases: [] },
-      { name: 'Hazaribagh', phases: [] },
-      { name: 'Ranchi', phases: [] },
-      { name: 'Jamshedpur', phases: [] },
-    ],
-  },
-  {
-    state: 'West Bengal',
-    cities: [
-      { name: 'Alipurduar', phases: [] },
-      { name: 'Asansol', phases: [] },
-      { name: 'Durgapur', phases: [] },
-      { name: 'Kolkata', phases: [] },
-      { name: 'Siliguri', phases: [] },
-    ],
-  },
-  {
-    state: 'Uttar Pradesh',
-    cities: [
-      { name: 'Gorakhpur', phases: [] },
-      { name: 'Mirzapur', phases: [] },
-      { name: 'Varanasi', phases: [] },
-    ],
-  },
-  {
-    state: 'Odisha',
-    cities: [
-      { name: 'Bhubaneshwar', phases: [] },
-      { name: 'Rourkela', phases: [] },
-    ],
-  },
-];
 
-export default function PriceListView() {
+export default function PriceListView({ groups }: { groups: StateGroup[] }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [openState, setOpenState] = useState<string | null>('Bihar');
+  const firstState = groups[0]?.state ?? null;
+  const [openState, setOpenState] = useState<string | null>(firstState);
+  const allData = groups;
 
   // Filter states, cities and project phases.
   const filteredData = useMemo(() => {
     const lowerQuery = searchQuery.trim().toLowerCase();
 
     if (!lowerQuery) {
-      return PRICE_LIST_DATA;
+      return allData;
     }
 
-    return PRICE_LIST_DATA.map((group) => {
+    return allData.map((group) => {
       const stateMatch = group.state
         .toLowerCase()
         .includes(lowerQuery);
@@ -134,16 +65,16 @@ export default function PriceListView() {
         cities: filteredCities,
       };
     }).filter((group) => group.cities.length > 0);
-  }, [searchQuery]);
+  }, [searchQuery, allData]);
 
   // Automatically open the first matching state when searching.
   useEffect(() => {
     if (searchQuery.trim()) {
       setOpenState(filteredData[0]?.state ?? null);
     } else {
-      setOpenState('Bihar');
+      setOpenState(firstState);
     }
-  }, [searchQuery, filteredData]);
+  }, [searchQuery, filteredData, firstState]);
 
   // Keep only one accordion expanded at a time.
   const toggleState = (state: string) => {

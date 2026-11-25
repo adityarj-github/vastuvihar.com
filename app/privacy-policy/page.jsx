@@ -19,8 +19,8 @@ export const metadata = createPageMetadata({
 const Icon = ({ children }) => <span className={styles.icon} aria-hidden="true">{children}</span>;
 
 // The policy only describes tags this deployment has switched on.
-const hasAnalytics = Boolean(TAG_IDS.ga4 || TAG_IDS.clarity);
-const hasAdvertising = Boolean(TAG_IDS.googleAds || TAG_IDS.metaPixel);
+const hasAnalytics = Boolean(TAG_IDS.ga4 || TAG_IDS.clarity || TAG_IDS.gtm);
+const hasAdvertising = Boolean(TAG_IDS.googleAds || TAG_IDS.gtm);
 const hasTags = hasAnalytics || hasAdvertising;
 
 export default function PrivacyPage() {
@@ -75,7 +75,7 @@ export default function PrivacyPage() {
               <ul>
                 <li><strong>Security data:</strong> Your IP address is converted to a keyed, one-way code and held briefly to limit repeated form submissions. We do not store your IP address or browser details with your enquiry.</li>
                 <li><strong>Server logs:</strong> Our hosting provider may keep standard web server logs, including IP addresses, to run and secure the website.</li>
-                <li><strong>Your privacy choice:</strong> Your browser stores your cookie choices with a random identifier. We keep a record of that identifier in coded form with each choice, the notice version and the time, so we can show what was chosen. This record holds no contact details or IP address.</li>
+                <li><strong>Your privacy choice:</strong> Your browser stores your cookie choices with a random identifier, also kept in a first-party cookie (vv_consent_id). Each time you save, we keep a record of that identifier with your choice for each category, what you clicked, the time, the notice language and version, a fingerprint of the exact notice text, and your IP address with its last part removed (for example 203.0.113.0), so we can show what was chosen and under which wording. This record holds no contact details and never your full IP address.</li>
                 {hasTags && <li><strong>Visitor activity (only if you allow analytics or advertising):</strong> Under that same coded identifier, we keep our own record of the pages you view, the names of the tag cookies present (not their contents) and when each tag ran. If you allow advertising, we also record the advert or campaign that brought you here, and save it with any enquiry you send. We use this to check our tags and see which adverts bring enquiries. Withdrawing a category deletes its visitor activity record.</li>}
               </ul>
               {hasTags
@@ -98,6 +98,7 @@ export default function PrivacyPage() {
                 <li><strong>Google (YouTube, Google Maps) and Vimeo</strong> receive your IP address and browser details only after you allow videos and maps. They act independently under their own privacy policies, and may process data outside India.</li>
                 <li><strong>WhatsApp (Meta):</strong> if our sales team replies to your enquiry on WhatsApp, your name and phone number are used on that service.</li>
                 {TAG_IDS.clarity && <li><strong>Microsoft Clarity</strong> records the pages you view and how you scroll and click on them, only after you allow analytics, and may process it outside India.</li>}
+                {TAG_IDS.gtm && <li><strong>Google</strong> (through the Google tag, which includes Google Analytics and Google Ads) receives the data described in section 07 only after you allow analytics or advertising, and may process it outside India.</li>}
                 {TAG_IDS.ga4 && <li><strong>Google Analytics</strong> receives the data described in section 07 only after you allow analytics, and may process it outside India.</li>}
                 {hasAdvertising && <li><strong>Our advertising partners</strong> receive the data described in section 07 only after you allow advertising and remarketing, and may process it outside India.</li>}
               </ul>

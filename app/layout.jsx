@@ -3,9 +3,18 @@ import { site } from '@/data/site';
 import CookieConsent from '@/components/CookieConsent/CookieConsent';
 import NavigationShell from '@/components/NavigationShell/NavigationShell';
 import TrackingTags from '@/components/privacy/TrackingTags';
-import MetaCtaTracker from '@/components/privacy/MetaCtaTracker';
+import CtaClickTracker from '@/components/privacy/CtaClickTracker';
 import JsonLd from '@/components/JsonLd';
 import { SITE_URL } from '@/lib/metadata';
+import { gtmContainerId, gtmSnippet } from '@/lib/privacy/gtm.mjs';
+import { CONSENT_STORAGE_KEY } from '@/lib/privacy/cookieConfig';
+import { NOTICE_VERSION } from '@/lib/privacy/notices';
+
+// Every page, and every route below this layout, is rendered on the server for each
+// request. Nothing is prerendered at build time.
+export const dynamic = 'force-dynamic';
+
+const gtmId = gtmContainerId();
 
 
 const siteJsonLd = {
@@ -64,6 +73,12 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
+      <head>
+        {/* Google tag: one per page, first thing in <head>. See lib/privacy/gtm.mjs. */}
+        {gtmId && (
+          <script id="google-tag" dangerouslySetInnerHTML={{ __html: gtmSnippet(gtmId, CONSENT_STORAGE_KEY, NOTICE_VERSION) }} />
+        )}
+      </head>
       <body className="theme-spaciaz elementor-default elementor-kit-4">
         <JsonLd data={siteJsonLd} />
         <NavigationShell
@@ -72,7 +87,7 @@ export default function RootLayout({ children }) {
           {children}
         </NavigationShell>
         <TrackingTags />
-        <MetaCtaTracker />
+        <CtaClickTracker />
       </body>
     </html>
   );

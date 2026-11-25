@@ -25,17 +25,17 @@ const ENVIRONMENTS = {
   production: {
     wranglerEnv: null,
     appEnv: 'production',
-    siteUrl: process.env.PRODUCTION_SITE_URL || 'https://vastuvihar.org',
+    siteUrl: process.env.PRODUCTION_SITE_URL || 'https://vastuvihar.com',
     allowTags: true,
   },
 };
 
 const REQUIRED_SECRETS = ['PRIVACY_HASH_SECRET', 'RETENTION_CRON_SECRET'];
 const TAG_VARS = [
+  'NEXT_PUBLIC_GTM_ID',
   'NEXT_PUBLIC_GA4_ID',
   'NEXT_PUBLIC_GOOGLE_ADS_ID',
   'NEXT_PUBLIC_GOOGLE_ADS_LEAD_LABEL',
-  'NEXT_PUBLIC_META_PIXEL_ID',
   'NEXT_PUBLIC_CLARITY_ID',
 ];
 // OpenNext copies these files into the Worker bundle (compile-env-files.js), so local
@@ -80,25 +80,29 @@ async function preflight() {
     problems.push(`${match[1]} is still "${match[2]}" in wrangler.jsonc.`);
   }
   for (const match of serialised.matchAll(/"(database_id|bucket_name)":"(REPLACE_[^"]*)"/g)) problems.push(`${match[1]} is still "${match[2]}".`);
-  if (/REPLACE_/.test(`${config.vars?.CF_ACCESS_TEAM_DOMAIN}${config.vars?.CF_ACCESS_AUD}`)) {
+  if (config.vars?.REQUIRE_CF_ACCESS === '1' && /REPLACE_/.test(`${config.vars?.CF_ACCESS_TEAM_DOMAIN}${config.vars?.CF_ACCESS_AUD}`)) {
     warnings.push('Cloudflare Access is not configured, so the admin area is LOCKED (503) for everyone. Fill CF_ACCESS_TEAM_DOMAIN and CF_ACCESS_AUD to open it.');
   }
 
   const d1 = (config.d1_databases || []).find((db) => db.binding === 'DB');
   if (!d1?.database_id) problems.push('The DB binding has no database_id.');
-  // R2 bindings may be left out until R2 is enabled. Uploads then answer "File storage is
-  // not available" (lib/privateStorage.ts) and the rest of the site works.
+  // Each store needs an R2 bucket, or a KV namespace while R2 is not enabled
+  // (lib/privateStorage.ts). With neither, uploads answer "File storage is not available".
   const boundR2 = config.r2_buckets || [];
+  const boundKv = config.kv_namespaces || [];
   for (const binding of ['PRIVATE_FILES', 'MEDIA']) {
-    if (!boundR2.some((bucket) => bucket.binding === binding)) warnings.push(`R2 binding ${binding} is not set, so file uploads (resumes, blog and gallery images) are off.`);
+    const hasR2 = boundR2.some((bucket) => bucket.binding === binding);
+    const hasKv = boundKv.some((ns) => ns.binding === `${binding}_KV` && ns.id);
+    if (!hasR2 && !hasKv) warnings.push(`Neither R2 binding ${binding} nor KV binding ${binding}_KV is set, so file uploads (resumes, blog and gallery images) are off.`);
   }
   if (config.vars?.APP_ENV !== env.appEnv) problems.push(`vars.APP_ENV is "${config.vars?.APP_ENV}", expected "${env.appEnv}".`);
 
-  // The admin login keeps a built-in master account, so the admin area must sit behind
-  // Cloudflare Access in every deployed environment.
-  if (config.vars?.REQUIRE_CF_ACCESS !== '1') problems.push('vars.REQUIRE_CF_ACCESS must be "1".');
+  // Without Access, the admin login is the only gate (owner's decision, see wrangler.jsonc).
+  if (config.vars?.REQUIRE_CF_ACCESS !== '1') {
+    warnings.push('Cloudflare Access is off. The admin login page is public; only passwords protect it.');
+  }
   if (target === 'production') {
-    // Temporarily allowed until vastuvihar.org moves to Cloudflare (see wrangler.jsonc).
+    // vastuvihar.com is served by this Worker, so workers.dev should stay off (see wrangler.jsonc).
     if (config.workers_dev !== false) warnings.push('workers_dev is on. Turn it off at cutover so nothing routes around the WAF.');
     if (config.preview_urls !== false) problems.push('Production must set "preview_urls": false.');
   }
@@ -133,6 +137,9 @@ async function preflight() {
   }
   for (const name of REQUIRED_SECRETS) {
     if (names.length && !names.includes(name)) problems.push(`Secret ${name} is not set: npx wrangler secret put ${name} ${envArgs.join(' ')}`);
+  }
+  if (names.length && !names.includes('ADMIN_PASSWORD')) {
+    warnings.push(`Secret ADMIN_PASSWORD is not set, so the master admin login is off: npx wrangler secret put ADMIN_PASSWORD ${envArgs.join(' ')}`);
   }
 
   for (const file of BUNDLED_ENV_FILES) {

@@ -5,6 +5,7 @@
   "description": "Spaciaz Demo 5 website with a shared layout and a simplified Next.js project structure.",
   "scripts": {
     "dev": "next dev --webpack",
+    "dev:local": "node scripts/dev-local.mjs",
     "compress": "node scripts/auto-compress.mjs && node scripts/gallery-manifest.mjs",
     "build:next": "node scripts/gallery-manifest.mjs && next build --webpack",
     "build": "node scripts/build.mjs",
@@ -37,7 +38,9 @@
     "@prisma/adapter-d1": "5.22.0",
     "@prisma/client": "^5.22.0",
     "gsap": "^3.15.0",
+    "jspdf": "4.2.1",
     "next": "16.4.5",
+    "pdfjs-dist": "6.4.299",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sanitize-html": "2.18.1"

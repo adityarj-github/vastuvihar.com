@@ -179,6 +179,29 @@ model ConsentRecord {
   @@index([createdAt])
 }
 
+// One row each time a visitor saves cookie choices: the consent audit trail shown in
+// Admin > Privacy > Consent audit. Holds the random consent ID the browser created, never
+// contact details. The IP address is masked before it is stored (IPv4 /24, IPv6 /48), and
+// noticeHash is the SHA-256 of the exact notice text shown, so the wording can be proven.
+model ConsentAuditEvent {
+  id          String   @id @default(cuid())
+  anonymousId String // the visitor's consent ID, shown under Cookie Preferences
+  action      String // "accept_all" | "reject_all" | "save_preferences" | "allow_embed" | "policy_update"
+  source      String // "cookie_banner" | "embed" | "privacy_policy"
+  necessary   Boolean  @default(true)
+  media       Boolean? // null: not answered in this save
+  analytics   Boolean?
+  advertising Boolean?
+  language    String   @default("en")
+  maskedIp    String?
+  noticeVersion String
+  noticeHash  String
+  createdAt   DateTime @default(now())
+
+  @@index([anonymousId])
+  @@index([createdAt])
+}
+
 // What happened in a browser after its visitor allowed analytics or advertising.
 // Holds a keyed hash of the browser ID, never contact details, IP addresses or cookie
 // values. A category's rows are deleted when the visitor withdraws that category.
@@ -405,4 +428,40 @@ model PrivacySetting {
   value     String
   updatedBy String?
   updatedAt DateTime @updatedAt
+}
+// Admin edits to the price lists. A row with the slug of a list in data/priceLists.js
+// replaces it (isDeleted hides it); any other slug is a list added in the admin panel.
+model PriceList {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  data        String? // JSON: PriceListProject (lib/priceListTypes.ts); null keeps the file version
+  pdfDesign   String? // JSON: PdfTemplate for this list only; null uses the shared design
+  isPublished Boolean  @default(true)
+  activeFrom  String? // YYYY-MM-DD, India time; null = no start limit
+  activeUntil String? // YYYY-MM-DD inclusive, India time; null = no end
+  isDeleted   Boolean  @default(false)
+  sortOrder   Int      @default(0)
+  updatedBy   String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// The shared PDF design (one row, id "default"). JSON: PdfTemplate.
+model PriceListTemplate {
+  id        String   @id
+  data      String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+// Cities on the /price-list index, managed in the admin panel. A price list points at one by
+// slug (citySlug in its JSON). The slug never changes; the name and state can.
+model PriceListCity {
+  slug      String  @id
+  state     String
+  name      String
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+  details   String? // JSON: CityDetails (lib/priceListTypes.ts), shared with its price lists
+  updatedBy String?
 }

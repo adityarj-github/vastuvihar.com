@@ -28,9 +28,16 @@
       "migrations_dir": "migrations"
     }
   ],
-  // TEMPORARY: R2 is not enabled on the account yet, so the buckets are not bound and file
-  // uploads answer "File storage is not available". Once R2 is on, create both buckets
-  // (public access off) and uncomment this block.
+  // R2 is not enabled on the account (it needs a payment method), so uploaded files
+  // (resumes, blog and gallery images) are stored in Workers KV instead
+  // (lib/privateStorage.ts). Both namespaces are private: nothing reads them except the
+  // Worker. KV free tier: 1 GB stored, 1,000 writes a day.
+  "kv_namespaces": [
+    { "binding": "PRIVATE_FILES_KV", "id": "b7903062ba8a48749db2bbc3407bfdb5" },
+    { "binding": "MEDIA_KV", "id": "f03378e752324d559c90dc9185e852f0" }
+  ],
+  // To move to R2 later: create both buckets (public access off), copy the KV files
+  // across, and uncomment this block. An R2 binding takes precedence over KV.
   // "r2_buckets": [
   //   { "binding": "PRIVATE_FILES", "bucket_name": "vastuvihar-private" },
   //   { "binding": "MEDIA", "bucket_name": "vastuvihar-media" }
@@ -39,12 +46,14 @@
     "APP_ENV": "production",
     // Set by Cloudflare on every request, and a client cannot forge it.
     "CLIENT_IP_HEADER": "cf-connecting-ip",
-    // The admin area requires a Cloudflare Access token (lib/security/cfAccess.ts). With
-    // placeholder values the admin area answers 503, so it fails closed.
-    "REQUIRE_CF_ACCESS": "1",
+    // Cloudflare Access is OFF for now, by the owner's decision: Access could not be set up.
+    // The admin login is the only gate, and its master account accepts only the
+    // ADMIN_PASSWORD secret (8+ characters). To turn Access on, set this to "1" and fill
+    // the two values below (lib/security/cfAccess.ts).
+    "REQUIRE_CF_ACCESS": "0",
     "CF_ACCESS_TEAM_DOMAIN": "REPLACE_WITH_TEAM.cloudflareaccess.com",
     "CF_ACCESS_AUD": "REPLACE_WITH_PRODUCTION_ACCESS_AUD"
   },
   // Secrets (npx wrangler secret put <NAME>): PRIVACY_HASH_SECRET, RETENTION_CRON_SECRET.
-  // Optional: ADMIN_PASSWORD, ADMIN_EMAIL.
+  // ADMIN_PASSWORD (8+ characters) enables the master admin login; ADMIN_EMAIL is optional.
 }
