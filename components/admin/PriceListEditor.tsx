@@ -1,23 +1,29 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   applyCityDetails,
   cityHas,
+  defaultLayout,
   formatScheduleDate,
+  layoutBlockName,
+  newFlatTableId,
   priceListStatus,
   resolveCitySlug,
+  resolveLayout,
   slugify,
   statesInOrder,
   STATUS_NAMES,
   type PdfTemplate,
   type PriceListCity,
   type SharedField,
+  type PriceListLayout,
   type PriceListParking,
   type PriceListProject,
   type PriceListSpec,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
+import DesignPanel from './DesignPanel';
 import PdfDesignForm from './PdfDesignForm';
 import PdfPreview from './PdfPreview';
 import styles from './PriceLists.module.css';
@@ -28,6 +34,7 @@ type Form = Required<
     PriceListProject,
     | 'bungalows'
     | 'flats'
+    | 'flatTables'
     | 'shops'
     | 'parking'
     | 'paymentSchedules'
@@ -36,7 +43,7 @@ type Form = Required<
     | 'notes'
   >
 > &
-  Omit<PriceListProject, 'bungalows' | 'flats' | 'shops' | 'parking' | 'paymentSchedules' | 'specifications' | 'shopSpecifications' | 'notes'>;
+  Omit<PriceListProject, 'bungalows' | 'flats' | 'flatTables' | 'shops' | 'parking' | 'paymentSchedules' | 'specifications' | 'shopSpecifications' | 'notes'>;
 
 export type EditorTarget = {
   project: PriceListProject;
@@ -59,6 +66,7 @@ function toForm(p: PriceListProject, cities: PriceListCity[]): Form {
     citySlug: resolveCitySlug(p, cities) ?? undefined,
     bungalows: p.bungalows || [],
     flats: p.flats || [],
+    flatTables: (p.flatTables || []).map((table) => ({ id: table.id || newFlatTableId(), title: table.title, units: table.units || [] })),
     shops: p.shops || [],
     parking: (p.parking || []).map((item) => ({ ...item, price: item.price == null ? undefined : String(item.price) })),
     paymentSchedules: (p.paymentSchedules || []).map((s) => ({ title: s.title, steps: s.steps.map(stripNumber) })),
@@ -75,6 +83,9 @@ function toProject(f: Form): PriceListProject {
     ...f,
     bungalows: f.bungalows.filter((u) => u.name.trim()),
     flats: f.flats.filter((u) => u.name.trim()),
+    flatTables: f.flatTables
+      .map((table) => ({ ...table, units: table.units.filter((u) => u.name.trim()) }))
+      .filter((table) => table.units.length),
     shops: f.shops.filter((u) => u.name.trim()),
     parking: f.parking.filter((p) => p.name.trim()),
     paymentSchedules: f.paymentSchedules.map((s) => ({ title: s.title, steps: lines(s.steps) })).filter((s) => s.title || s.steps.length),
@@ -123,6 +134,26 @@ function RowsEditor<T extends Record<string, unknown>>({
   addLabel: string;
   onChange: (rows: T[]) => void;
 }) {
+  // A row is draggable only while its handle is held, so text in the inputs stays selectable.
+  const [armed, setArmed] = useState<number | null>(null);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dropAt, setDropAt] = useState<{ index: number; after: boolean } | null>(null);
+
+  const endDrag = () => {
+    setArmed(null);
+    setDragFrom(null);
+    setDropAt(null);
+  };
+
+  function dropRow() {
+    if (dragFrom !== null && dropAt) {
+      let to = dropAt.index + (dropAt.after ? 1 : 0);
+      if (dragFrom < to) to -= 1;
+      if (to !== dragFrom) onChange(move(rows, dragFrom, to - dragFrom));
+    }
+    endDrag();
+  }
+
   return (
     <div>
       {rows.length ? (
@@ -130,6 +161,7 @@ function RowsEditor<T extends Record<string, unknown>>({
           <table className={styles.rowsTable}>
             <thead>
               <tr>
+                <th aria-label="Drag to reorder" />
                 {columns.map((col) => (
                   <th key={col.key}>{col.label}</th>
                 ))}
@@ -138,7 +170,39 @@ function RowsEditor<T extends Record<string, unknown>>({
             </thead>
             <tbody>
               {rows.map((row, index) => (
-                <tr key={index}>
+                <tr
+                  key={index}
+                  draggable={armed === index}
+                  className={[
+                    dragFrom === index ? styles.rowDragging : '',
+                    dropAt?.index === index ? (dropAt.after ? styles.rowDropAfter : styles.rowDropBefore) : '',
+                  ].join(' ')}
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', String(index));
+                    setDragFrom(index);
+                  }}
+                  onDragOver={(event) => {
+                    if (dragFrom === null) return;
+                    event.preventDefault();
+                    const box = event.currentTarget.getBoundingClientRect();
+                    const after = event.clientY > box.top + box.height / 2;
+                    if (dropAt?.index !== index || dropAt.after !== after) setDropAt({ index, after });
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    dropRow();
+                  }}
+                  onDragEnd={endDrag}
+                >
+                  <td
+                    className={styles.rowHandle}
+                    title="Drag to reorder"
+                    onPointerDown={() => setArmed(index)}
+                    onPointerUp={() => dragFrom === null && setArmed(null)}
+                  >
+                    ⠿
+                  </td>
                   {columns.map((col) => (
                     <td key={col.key}>
                       <input
@@ -258,6 +322,66 @@ export default function PriceListEditor({
   const previewProject = useMemo(() => applyCityDetails(project, chosenCity), [project, chosenCity]);
   const liveStatus = priceListStatus({ isPublished, isDeleted: false, activeFrom: activeFrom || null, activeUntil: activeUntil || null });
   const previewTemplate = ownDesign ?? sharedTemplate;
+  const boardLayout = useMemo(() => resolveLayout(form, previewTemplate), [form, previewTemplate]);
+  const blockName = (id: string) => layoutBlockName(form, id);
+
+  // ---- Visual design: selection and undo / redo of layout changes ----
+  const [selectedBlock, setSelectedBlock] = useState<string | null>(null);
+  type LayoutState = PriceListLayout | undefined;
+  const [layoutHistory, setLayoutHistory] = useState<{ past: LayoutState[]; future: LayoutState[]; mergeKey?: string; at?: number }>({
+    past: [],
+    future: [],
+  });
+
+  /** Records an undo step, except while the same field keeps changing (typing, sliding). */
+  function changeLayout(next: LayoutState, mergeKey?: string) {
+    const now = Date.now();
+    setLayoutHistory((h) => {
+      const merge = mergeKey && h.mergeKey === mergeKey && h.at && now - h.at < 1500;
+      return {
+        past: merge ? h.past : [...h.past.slice(-79), form.layout],
+        future: [],
+        mergeKey,
+        at: now,
+      };
+    });
+    update({ layout: next });
+  }
+
+  function undoLayout() {
+    if (!layoutHistory.past.length) return;
+    const previous = layoutHistory.past[layoutHistory.past.length - 1];
+    setLayoutHistory({ past: layoutHistory.past.slice(0, -1), future: [form.layout, ...layoutHistory.future] });
+    update({ layout: previous });
+  }
+
+  function redoLayout() {
+    if (!layoutHistory.future.length) return;
+    const [next, ...rest] = layoutHistory.future;
+    setLayoutHistory({ past: [...layoutHistory.past, form.layout], future: rest });
+    update({ layout: next });
+  }
+
+  // Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z) undo layout changes, except while typing, where the field's own undo runs.
+  const undoRef = useRef({ undoLayout, redoLayout });
+  undoRef.current = { undoLayout, redoLayout };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey)) return;
+      const el = document.activeElement as HTMLElement | null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      const key = event.key.toLowerCase();
+      if (key === 'z' && !event.shiftKey) {
+        event.preventDefault();
+        undoRef.current.undoLayout();
+      } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+        event.preventDefault();
+        undoRef.current.redoLayout();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   async function save() {
     setSaving(true);
@@ -518,10 +642,54 @@ export default function PriceListEditor({
               <RowsEditor rows={form.bungalows} columns={UNIT_COLUMNS} blank={{ name: '' }} addLabel="Add bungalow" onChange={(v) => update({ bungalows: v })} />
               <p className={styles.subheading}>Flats</p>
               <RowsEditor rows={form.flats} columns={UNIT_COLUMNS} blank={{ name: '' }} addLabel="Add flat" onChange={(v) => update({ flats: v })} />
+              {form.flatTables.map((table, index) => (
+                <div key={index} className={styles.schedule}>
+                  <div className={styles.toolbar}>
+                    <label className={styles.field} style={{ flex: 1 }}>
+                      Flat table title
+                      <input
+                        value={table.title}
+                        placeholder="Model Flat (2 BHK)"
+                        onChange={(e) => {
+                          const next = [...form.flatTables];
+                          next[index] = { ...table, title: e.target.value };
+                          update({ flatTables: next });
+                        }}
+                      />
+                    </label>
+                    <RowButtons
+                      index={index}
+                      count={form.flatTables.length}
+                      onMove={(by) => update({ flatTables: move(form.flatTables, index, by) })}
+                      onRemove={() => update({ flatTables: form.flatTables.filter((_, i) => i !== index) })}
+                    />
+                  </div>
+                  <RowsEditor
+                    rows={table.units}
+                    columns={UNIT_COLUMNS}
+                    blank={{ name: '' }}
+                    addLabel="Add flat"
+                    onChange={(units) => {
+                      const next = [...form.flatTables];
+                      next[index] = { ...table, units };
+                      update({ flatTables: next });
+                    }}
+                  />
+                </div>
+              ))}
+              <button
+                type="button"
+                className={styles.small}
+                onClick={() => update({ flatTables: [...form.flatTables, { id: newFlatTableId(), title: '', units: [{ name: '' }] }] })}
+              >
+                + Add another flat table
+              </button>
+              <p className={styles.hint}>Each extra flat table gets its own title. Drag it on the PDF preview to place it.</p>
               <p className={styles.subheading}>Shops</p>
               <RowsEditor rows={form.shops} columns={UNIT_COLUMNS} blank={{ name: '' }} addLabel="Add shop" onChange={(v) => update({ shops: v })} />
               <p className={styles.subheading}>Parking</p>
               <RowsEditor rows={form.parking} columns={PARKING_COLUMNS} blank={{ name: '' }} addLabel="Add parking" onChange={(v) => update({ parking: v })} />
+              <p className={styles.hint}>Drag a row by its ⠿ handle to reorder it.</p>
             </div>
           </details>
 
@@ -673,7 +841,36 @@ export default function PriceListEditor({
         </div>
 
         <div className={styles.previewColumn}>
-          <PdfPreview project={previewProject} template={previewTemplate} />
+          <PdfPreview
+            project={previewProject}
+            template={previewTemplate}
+            editing={{
+              layout: boardLayout,
+              isCustom: Boolean(form.layout),
+              blockName,
+              onChange: (layout) => changeLayout(layout),
+              onReset: () => changeLayout(undefined),
+              selected: selectedBlock,
+              onSelect: setSelectedBlock,
+              canUndo: layoutHistory.past.length > 0,
+              canRedo: layoutHistory.future.length > 0,
+              onUndo: undoLayout,
+              onRedo: redoLayout,
+            }}
+          />
+          <DesignPanel
+            project={form as PriceListProject}
+            template={previewTemplate}
+            layout={boardLayout}
+            onChange={changeLayout}
+            selected={selectedBlock}
+            onSelect={setSelectedBlock}
+            blockName={blockName}
+            defaultZone={(id) => {
+              const fallback = defaultLayout(form, previewTemplate);
+              return (['top', 'left', 'right', 'hidden'] as const).find((zone) => fallback[zone].includes(id)) ?? 'left';
+            }}
+          />
         </div>
       </div>
     </div>

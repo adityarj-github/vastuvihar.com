@@ -5,12 +5,19 @@
 //
 // Every text, colour, size and section is read from a PdfTemplate, which admins edit
 // in the admin panel (lib/priceListTypes.ts has the defaults, matching the flyer).
+// A list can also place its own tables by dragging them in the editor (project.layout).
 //
 // Runs in the browser only. It is loaded on demand (the download button and the admin
 // preview) so jsPDF never ships in the page bundle.
 import { jsPDF } from 'jspdf';
 import {
   DEFAULT_PDF_TEMPLATE,
+  blockHasContent,
+  DESIGN_LIMITS,
+  flatTableBlock,
+  resolveLayout,
+  unitBlockRows,
+  type BlockStyle,
   type PdfTemplate,
   type PriceListProject,
   type PriceListSpec,
@@ -49,6 +56,13 @@ type Logo = { data: string; w: number; h: number };
 function hexToRgb(hex: string): RGB {
   const n = Number.parseInt(hex.replace('#', ''), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+const hex = hexToRgb;
+
+/** A deeper shade for the ribbon fold under a custom colour. */
+function darken(c: RGB): RGB {
+  return [Math.round(c[0] * 0.68), Math.round(c[1] * 0.68), Math.round(c[2] * 0.68)];
 }
 
 function palette(t: PdfTemplate): Palette {
@@ -91,7 +105,7 @@ function splitNumbered(text: string, index: number) {
 function unitKinds(p: PriceListProject) {
   const kinds = [
     p.bungalows?.length ? 'Bungalow' : null,
-    p.flats?.length ? 'Flat' : null,
+    p.flats?.length || p.flatTables?.some((table) => table.units.length) ? 'Flat' : null,
     p.shops?.length ? 'Shop' : null,
   ].filter(Boolean) as string[];
   if (kinds.length <= 1) return kinds.join('');
@@ -249,6 +263,22 @@ function bottomReserve(t: PdfTemplate) {
 }
 
 /** Draws the whole sheet at scale `k` on a page `pageH` tall. Returns the bottom of the content. */
+/** Where one block landed on the page, in mm. The admin preview lays drag handles over these. */
+export type PdfBlockBox = { id: string; zone: 'top' | 'left' | 'right'; x: number; y: number; w: number; h: number };
+
+/** The page's drop areas and drawn blocks, in mm, for the admin preview's drag and drop. */
+export type PdfGeometry = {
+  pageW: number;
+  pageH: number;
+  /** Where the top zone starts and where the two columns start. */
+  topStart: number;
+  columnsStart: number;
+  full: { x: number; w: number };
+  left: { x: number; w: number };
+  right: { x: number; w: number };
+  boxes: PdfBlockBox[];
+};
+
 function render(doc: jsPDF, p: PriceListProject, t: PdfTemplate, k: number, pageH: number, logo: Logo | null) {
   const c = palette(t);
   const L = t.labels;
@@ -332,126 +362,177 @@ function render(doc: jsPDF, p: PriceListProject, t: PdfTemplate, k: number, page
   if (subtitle) doc.text(subtitle, M + 2, y);
   y += 3.5;
 
-  // ---- Headline table: bungalows, or flats/shops when a project has none ----
-  const unitGroups: Array<{ title: string; items: Unit[] }> = [
-    { title: L.bungalowTitle, items: p.bungalows || [] },
-    { title: L.flatTitle, items: p.flats || [] },
-    { title: L.shopTitle, items: p.shops || [] },
-  ].filter((group) => group.items.length);
-  const [headline, ...otherGroups] = unitGroups;
-
-  if (headline) {
-    const { cols, rows } = unitColumns(headline.title, headline.items, t);
-    y = drawUnitTable(doc, c, M, y, PAGE_W - 2 * M, cols, rows, {
-      headH: 14 * k,
-      rowH: 11 * k,
-      headSize: S.headlineTable * k,
-      bodySize: S.headlineTable * k,
+  const base = c;
+  const sizes = (kk: number) => ({
+    headlineTable: {
+      headH: 14 * kk,
+      rowH: 11 * kk,
+      headSize: S.headlineTable * kk,
+      bodySize: S.headlineTable * kk,
       italicHead: true,
       redNames: true,
-    });
-  }
-  y += 7 * k;
+    } as TableStyle,
+    smallTable: {
+      headH: 10 * kk,
+      rowH: 8 * kk,
+      headSize: S.smallTable * kk,
+      bodySize: (S.smallTable / 11) * 10.5 * kk,
+    } as TableStyle,
+    ribbon: S.ribbon * kk,
+    list: S.list * kk,
+    spec: S.specTable * kk,
+  });
 
-  // ---- Two columns ----
+  // The list's own layout when it has one, else the design's order with the
+  // first unit table across the top.
+  const layout = resolveLayout(p, t);
+  const styleOf = (id: string): BlockStyle => layout.blocks?.[id] || {};
+
+  const unitTitle = (id: string) => {
+    if (id === 'bungalows') return L.bungalowTitle;
+    if (id === 'shops') return L.shopTitle;
+    if (id === 'flats') return L.flatTitle;
+    return p.flatTables?.find((table) => flatTableBlock(table.id) === id)?.title || L.flatTitle;
+  };
+
+  /**
+   * Draws one block with its top-left at (x, y), `w` wide, and returns where the next
+   * block in the same zone starts. Unit tables across the top use the big headline style.
+   * The block's own style (from the preview's panel) scales and recolours it.
+   */
+  function drawBlock(id: string, x: number, y: number, w: number, wide: boolean): number {
+    const style = styleOf(id);
+    const kk = k * (style.scale ?? 1);
+    const z = sizes(kk);
+    const c: Palette = {
+      ...base,
+      ...(style.color ? { primary: hex(style.color), primaryDark: darken(hex(style.color)) } : {}),
+      ...(style.fill ? { tableFill: hex(style.fill) } : {}),
+    };
+    const title = style.title;
+
+    const units = unitBlockRows(p, id);
+    if (units) {
+      if (!units.length) return y;
+      const { cols, rows } = unitColumns(title || unitTitle(id), units, t);
+      return wide ? drawUnitTable(doc, c, x, y, w, cols, rows, z.headlineTable) + 7 * k : drawUnitTable(doc, c, x, y, w, cols, rows, z.smallTable) + 6 * k;
+    }
+
+    switch (id) {
+      case 'parking': {
+        if (!p.parking?.length) return y;
+        const cols: Col[] = [
+          { label: title || L.parkingTitle, weight: 1.6, left: true },
+          { label: L.sizeColumn, weight: 1 },
+          { label: L.priceColumn, weight: 1 },
+        ];
+        const rows = p.parking.map((item) => [
+          item.name,
+          item.size || '-',
+          typeof item.price === 'number' ? (item.price as number).toLocaleString('en-IN') : item.price || '-',
+        ]);
+        return drawUnitTable(doc, c, x, y, w, cols, rows, z.smallTable) + 6 * k;
+      }
+      case 'specifications': {
+        if (!p.specifications?.length) return y;
+        y = drawRibbon(doc, c, x, y, title || L.specificationHeading, (S.ribbon / 11) * 12 * kk, kk, w) + 3 * kk;
+        const indent = 4 * kk;
+        // Flat-only projects list a single specification; drop the empty Luxury column then.
+        const specs: PriceListSpec[] = p.specifications;
+        const twoGrades = specs.some((s) => s.luxury);
+        const rows = twoGrades
+          ? [[L.particularColumn, L.deluxeColumn, L.luxuryColumn], ...specs.map((s) => [s.particular, s.deluxe || '-', s.luxury || '-'])]
+          : [[L.particularColumn, L.specificationColumn], ...specs.map((s) => [s.particular, s.deluxe || '-'])];
+        y = drawSpecTable(doc, c, x + indent, y, w - indent, rows, twoGrades ? [1, 1.3, 1.6] : [1, 2], z.spec);
+
+        if (p.specificationNote) {
+          const pad = 2 * kk;
+          const noteSize = (S.specTable / 7) * 7.8 * kk;
+          setFont(doc, noteSize, 'bold');
+          const lines = doc.splitTextToSize(p.specificationNote, w - indent - 2 * pad) as string[];
+          const h = lines.length * noteSize * PT * 1.35 + 2 * pad;
+          setFill(doc, c.primary);
+          doc.rect(x + indent, y + 1.5 * kk, w - indent, h, 'F');
+          setInk(doc, c.onPrimary);
+          doc.text(lines, x + indent + pad, y + 1.5 * kk + pad, { baseline: 'top', lineHeightFactor: 1.35 });
+          y += 1.5 * kk + h;
+        }
+        return y + 5 * k;
+      }
+      case 'paymentSchedules':
+        p.paymentSchedules.forEach((schedule) => {
+          y = drawRibbon(doc, c, x, y, schedule.title, z.ribbon, kk, w) + 2.8 * kk;
+          y = drawNumbered(doc, c, x + 3 * kk, y, w - 3 * kk, schedule.steps, z.list) + 3.5 * kk;
+        });
+        return y;
+      case 'notes':
+        if (!p.notes?.length) return y;
+        y = drawRibbon(doc, c, x, y, title || L.notesHeading, z.ribbon, kk, w) + 2.8 * kk;
+        return drawNumbered(doc, c, x + 3 * kk, y, w - 3 * kk, p.notes, z.list) + 3.5 * kk;
+      case 'shopSpecifications': {
+        if (!p.shopSpecifications?.length) return y;
+        y = drawRibbon(doc, c, x, y, title || L.shopSpecificationHeading, z.ribbon, kk, w) + 2.8 * kk;
+        const rows = p.shopSpecifications.map((s) => [s.particular, s.deluxe || s.luxury || '-']);
+        return drawSpecTable(doc, c, x + 3 * kk, y, w - 3 * kk, rows, [1, 1.5], z.spec) + 4 * k;
+      }
+      case 'bookingStatus': {
+        if (!p.bookingStatus) return y;
+        const size = S.bookingStatus * kk;
+        setFont(doc, size, 'bolditalic');
+        setInk(doc, c.primary);
+        const tw = Math.min(doc.getTextWidth(p.bookingStatus), w);
+        y += size * PT + 2 * kk;
+        doc.text(p.bookingStatus, x + w - tw, y, { angle: 5 });
+        return y + 3 * kk;
+      }
+      default:
+        return y;
+    }
+  }
+
+  const boxes: PdfBlockBox[] = [];
+  const GAP = 3;
+
+  /**
+   * Draws a zone's blocks from `startY`. Blocks narrower than the zone share a row
+   * while their widths add up to 100%; a row is as tall as its tallest block.
+   */
+  function drawZone(zone: PdfBlockBox['zone'], ids: string[], area: { x: number; w: number }, startY: number) {
+    let rowY = startY;
+    let rowBottom = startY;
+    let used = 0;
+    ids.forEach((id) => {
+      if (!blockHasContent(p, id)) return;
+      const share = styleOf(id).width ?? 100;
+      if (used > 0 && used + share > 100.01) {
+        rowY = rowBottom;
+        used = 0;
+      }
+      const left = used > 0 ? GAP / 2 : 0;
+      const right = used + share < 99.99 ? GAP / 2 : 0;
+      const x = area.x + (area.w * used) / 100 + left;
+      const w = (area.w * share) / 100 - left - right;
+      const end = drawBlock(id, x, rowY, w, zone === 'top');
+      if (end > rowY) boxes.push({ id, zone, x, y: rowY, w, h: end - rowY });
+      rowBottom = Math.max(rowBottom, end);
+      used += share;
+    });
+    return rowBottom;
+  }
+
+  // ---- Top zone, full width ----
+  const topStart = y;
+  y = drawZone('top', layout.top, { x: M, w: PAGE_W - 2 * M }, y);
+  if (y === topStart) y += 7 * k;
+
+  // ---- Two columns, split where the list's layout says ----
+  const { min, max, standard } = DESIGN_LIMITS.leftWidth;
   const leftX = M;
-  const leftW = 112;
+  const leftW = Math.min(max, Math.max(min, layout.leftWidth ?? standard));
   const rightX = leftX + leftW + 6;
   const rightW = PAGE_W - M - rightX;
-  let ly = y;
-  let ry = y;
-
-  const smallTable: TableStyle = {
-    headH: 10 * k,
-    rowH: 8 * k,
-    headSize: S.smallTable * k,
-    bodySize: (S.smallTable / 11) * 10.5 * k,
-  };
-  const ribbonSize = S.ribbon * k;
-  const listSize = S.list * k;
-  const specSize = S.specTable * k;
-
-  const left: Record<PdfTemplate['leftSections'][number], () => void> = {
-    otherUnits() {
-      otherGroups.forEach((group) => {
-        const { cols, rows } = unitColumns(group.title, group.items, t);
-        ly = drawUnitTable(doc, c, leftX, ly, leftW, cols, rows, smallTable) + 6 * k;
-      });
-    },
-    parking() {
-      if (!p.parking?.length) return;
-      const cols: Col[] = [
-        { label: L.parkingTitle, weight: 1.6, left: true },
-        { label: L.sizeColumn, weight: 1 },
-        { label: L.priceColumn, weight: 1 },
-      ];
-      const rows = p.parking.map((item) => [
-        item.name,
-        item.size || '-',
-        typeof item.price === 'number' ? (item.price as number).toLocaleString('en-IN') : item.price || '-',
-      ]);
-      ly = drawUnitTable(doc, c, leftX, ly, leftW, cols, rows, smallTable) + 6 * k;
-    },
-    specifications() {
-      if (!p.specifications?.length) return;
-      ly = drawRibbon(doc, c, leftX, ly, L.specificationHeading, (S.ribbon / 11) * 12 * k, k, leftW) + 3 * k;
-      const indent = 4 * k;
-      // Flat-only projects list a single specification; drop the empty Luxury column then.
-      const specs: PriceListSpec[] = p.specifications;
-      const twoGrades = specs.some((s) => s.luxury);
-      const rows = twoGrades
-        ? [[L.particularColumn, L.deluxeColumn, L.luxuryColumn], ...specs.map((s) => [s.particular, s.deluxe || '-', s.luxury || '-'])]
-        : [[L.particularColumn, L.specificationColumn], ...specs.map((s) => [s.particular, s.deluxe || '-'])];
-      ly = drawSpecTable(doc, c, leftX + indent, ly, leftW - indent, rows, twoGrades ? [1, 1.3, 1.6] : [1, 2], specSize);
-
-      if (p.specificationNote) {
-        const pad = 2 * k;
-        const noteSize = (S.specTable / 7) * 7.8 * k;
-        setFont(doc, noteSize, 'bold');
-        const lines = doc.splitTextToSize(p.specificationNote, leftW - indent - 2 * pad) as string[];
-        const h = lines.length * noteSize * PT * 1.35 + 2 * pad;
-        setFill(doc, c.primary);
-        doc.rect(leftX + indent, ly + 1.5 * k, leftW - indent, h, 'F');
-        setInk(doc, c.onPrimary);
-        doc.text(lines, leftX + indent + pad, ly + 1.5 * k + pad, { baseline: 'top', lineHeightFactor: 1.35 });
-        ly += 1.5 * k + h;
-      }
-      ly += 5 * k;
-    },
-  };
-
-  const right: Record<PdfTemplate['rightSections'][number], () => void> = {
-    paymentSchedules() {
-      p.paymentSchedules.forEach((schedule) => {
-        ry = drawRibbon(doc, c, rightX, ry, schedule.title, ribbonSize, k, rightW) + 2.8 * k;
-        ry = drawNumbered(doc, c, rightX + 3 * k, ry, rightW - 3 * k, schedule.steps, listSize) + 3.5 * k;
-      });
-    },
-    notes() {
-      if (!p.notes?.length) return;
-      ry = drawRibbon(doc, c, rightX, ry, L.notesHeading, ribbonSize, k, rightW) + 2.8 * k;
-      ry = drawNumbered(doc, c, rightX + 3 * k, ry, rightW - 3 * k, p.notes, listSize) + 3.5 * k;
-    },
-    shopSpecifications() {
-      if (!p.shopSpecifications?.length) return;
-      ry = drawRibbon(doc, c, rightX, ry, L.shopSpecificationHeading, ribbonSize, k, rightW) + 2.8 * k;
-      const rows = p.shopSpecifications.map((s) => [s.particular, s.deluxe || s.luxury || '-']);
-      ry = drawSpecTable(doc, c, rightX + 3 * k, ry, rightW - 3 * k, rows, [1, 1.5], specSize) + 4 * k;
-    },
-    bookingStatus() {
-      if (!p.bookingStatus) return;
-      const size = S.bookingStatus * k;
-      setFont(doc, size, 'bolditalic');
-      setInk(doc, c.primary);
-      const tw = doc.getTextWidth(p.bookingStatus);
-      ry += size * PT + 2 * k;
-      doc.text(p.bookingStatus, PAGE_W - M - tw, ry, { angle: 5 });
-      ry += 3 * k;
-    },
-  };
-
-  t.leftSections.forEach((section) => left[section]());
-  t.rightSections.forEach((section) => right[section]());
+  const ly = drawZone('left', layout.left, { x: leftX, w: leftW }, y);
+  const ry = drawZone('right', layout.right, { x: rightX, w: rightW }, y);
 
   const contentBottom = Math.max(ly, ry);
 
@@ -487,7 +568,17 @@ function render(doc: jsPDF, p: PriceListProject, t: PdfTemplate, k: number, page
     }
   }
 
-  return contentBottom;
+  const geometry: PdfGeometry = {
+    pageW: PAGE_W,
+    pageH,
+    topStart,
+    columnsStart: y,
+    full: { x: M, w: PAGE_W - 2 * M },
+    left: { x: leftX, w: leftW },
+    right: { x: rightX, w: rightW },
+    boxes,
+  };
+  return { bottom: contentBottom, geometry };
 }
 
 const logoCache = new Map<string, Promise<Logo>>();
@@ -521,6 +612,11 @@ function loadLogo(src: string): Promise<Logo> {
  * minimum scale, then the page grows (or, when the design keeps A4, shrinks further).
  */
 export async function buildPriceListPdf(p: PriceListProject, template: PdfTemplate = DEFAULT_PDF_TEMPLATE) {
+  return (await buildPriceListPdfWithGeometry(p, template)).doc;
+}
+
+/** The PDF plus where each block was drawn, for the admin preview's drag and drop. */
+export async function buildPriceListPdfWithGeometry(p: PriceListProject, template: PdfTemplate = DEFAULT_PDF_TEMPLATE) {
   const t = template;
   const logo = t.showLogo && t.logoUrl ? await loadLogo(t.logoUrl).catch(() => null) : null;
   const reserve = bottomReserve(t);
@@ -529,16 +625,16 @@ export async function buildPriceListPdf(p: PriceListProject, template: PdfTempla
   let k = 1;
   let bottom = 0;
   for (;;) {
-    bottom = render(new jsPDF({ unit: 'mm', format: 'a4' }), p, t, k, A4_H, null);
+    bottom = render(new jsPDF({ unit: 'mm', format: 'a4' }), p, t, k, A4_H, null).bottom;
     if (bottom <= A4_H - reserve || k <= floor) break;
     k = Math.max(floor, Math.round((k - 0.05) * 100) / 100);
   }
 
   const pageH = t.allowTallPage ? Math.max(A4_H, Math.ceil(bottom + reserve)) : A4_H;
   const doc = new jsPDF({ unit: 'mm', format: pageH === A4_H ? 'a4' : [PAGE_W, pageH], orientation: 'portrait' });
-  render(doc, p, t, k, pageH, logo);
+  const { geometry } = render(doc, p, t, k, pageH, logo);
   doc.setProperties({ title: `${p.projectName} Price List`, author: t.author, subject: `Effective ${p.effectiveDate}` });
-  return doc;
+  return { doc, geometry };
 }
 
 export function priceListFileName(p: PriceListProject, template: PdfTemplate = DEFAULT_PDF_TEMPLATE) {

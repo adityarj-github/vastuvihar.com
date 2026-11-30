@@ -17,7 +17,7 @@ type PageProps = {
 
 /** The lowest home price in rupees, ignoring shops, parking and per-sq.ft. rates. */
 function lowestHomePrice(project: PriceListProject) {
-  const prices = [...(project.bungalows || []), ...(project.flats || [])]
+  const prices = [...(project.bungalows || []), ...(project.flats || []), ...(project.flatTables || []).flatMap((table) => table.units)]
     .flatMap((unit) => [unit.deluxePrice, unit.luxuryPrice])
     .filter((price): price is string => Boolean(price) && !String(price).includes('/Sq.'))
     .map((price) => Number(price.replace(/,/g, '')))
@@ -167,6 +167,9 @@ export default async function PriceListDetailPage({ params }: PageProps) {
         <div className={styles.container}>
           <DataTable title="Bungalows" items={project.bungalows || []} />
           <DataTable title="Flats" items={project.flats || []} />
+          {(project.flatTables || []).map((table, index) => (
+            <DataTable key={`flat-table-${index}`} title={table.title || 'Flats'} items={table.units} />
+          ))}
           <DataTable title="Shops" items={project.shops || []} />
 
           {project.parking?.length ? (

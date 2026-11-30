@@ -15,7 +15,15 @@ export type PriceListUnit = {
 
 export type PriceListSpec = { particular: string; deluxe?: string; luxury?: string };
 
-export type PriceListParking = { name: string; size?: string; price?: string };
+/** An extra flat table with its own title, for example "Nano Flat" next to "2 BHK Flat". */
+export type PriceListFlatTable = {
+  /** Stable id, so the layout can point at this table while tables are reordered. */
+  id: string;
+  title: string;
+  units: PriceListUnit[];
+};
+
+export type PriceListParking ={ name: string; size?: string; price?: string };
 
 export type PriceListProject = {
   slug: string;
@@ -38,6 +46,8 @@ export type PriceListProject = {
   footerMessage?: string;
   bungalows?: PriceListUnit[];
   flats?: PriceListUnit[];
+  /** More flat tables, each with its own title, shown after the flats table. */
+  flatTables?: PriceListFlatTable[];
   shops?: PriceListUnit[];
   parking?: PriceListParking[];
   paymentSchedules: Array<{ title: string; steps: string[] }>;
@@ -45,7 +55,275 @@ export type PriceListProject = {
   specificationNote?: string;
   shopSpecifications?: PriceListSpec[];
   notes: string[];
+  /** Where each table sits in the PDF, set by dragging in the editor. None = the design's order. */
+  layout?: PriceListLayout;
 };
+
+// ---------------------------------------------------------------------------
+// Per-list PDF layout. Every table or text block is a "block" placed in a
+// zone: across the top, the left or right column, or left out of the PDF.
+// ---------------------------------------------------------------------------
+
+export const LAYOUT_ZONES = ['top', 'left', 'right', 'hidden'] as const;
+export type LayoutZone = (typeof LAYOUT_ZONES)[number];
+/** How one block looks, set from the preview. Anything unset follows the PDF design. */
+export type BlockStyle = {
+  /** Share of its zone's width, in percent. Blocks narrower than 100 sit side by side. */
+  width?: number;
+  /** Text and row size, 1 = the design's size. */
+  scale?: number;
+  /** Replaces the table's first header or the ribbon heading. */
+  title?: string;
+  /** Header / ribbon colour. */
+  color?: string;
+  /** Table row fill colour. */
+  fill?: string;
+};
+
+export type PriceListLayout = Record<LayoutZone, string[]> & {
+  /** Left column width in mm; the right column takes the rest. */
+  leftWidth?: number;
+  blocks?: Record<string, BlockStyle>;
+};
+
+/** Limits shared by the editor's handles and the server's cleaning. */
+export const DESIGN_LIMITS = {
+  width: { min: 20, max: 100 },
+  scale: { min: 0.5, max: 2 },
+  leftWidth: { min: 60, max: 150, standard: 112 },
+} as const;
+
+/** Blocks with a heading the panel can rename. */
+export const blockHasTitle = (id: string) => id !== 'paymentSchedules' && id !== 'bookingStatus';
+/** Blocks drawn as filled tables. */
+export const blockHasFill = (id: string) => !['paymentSchedules', 'notes', 'bookingStatus'].includes(id);
+
+/** Rounds to a step without float noise (50.12, not 50.120000000000005). */
+const roundTo = (value: number, step: number) => Number((Math.round(value / step) * step).toFixed(4));
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** The layout with one block's style changed. Undefined values go back to the design. */
+export function withBlockStyle(layout: PriceListLayout, id: string, patch: Partial<BlockStyle>): PriceListLayout {
+  const merged: BlockStyle = { ...layout.blocks?.[id], ...patch };
+  const style = Object.fromEntries(Object.entries(merged).filter(([, v]) => v !== undefined && v !== '')) as BlockStyle;
+  const blocks = { ...layout.blocks };
+  if (Object.keys(style).length) blocks[id] = style;
+  else delete blocks[id];
+  return { ...layout, blocks: Object.keys(blocks).length ? blocks : undefined };
+}
+
+/** The layout with one block moved; `index` counts the zone without the block. */
+export function moveLayoutBlock(layout: PriceListLayout, id: string, zone: LayoutZone, index: number): PriceListLayout {
+  const next: PriceListLayout = { ...layout };
+  LAYOUT_ZONES.forEach((z) => {
+    next[z] = layout[z].filter((item) => item !== id);
+  });
+  next[zone].splice(clamp(index, 0, next[zone].length), 0, id);
+  return next;
+}
+
+export const LAYOUT_ZONE_NAMES: Record<LayoutZone, string> = {
+  top: 'Top (full width)',
+  left: 'Left column',
+  right: 'Right column',
+  hidden: 'Not in the PDF',
+};
+
+/** Blocks every list has, whether or not they have content yet. */
+export const FIXED_BLOCKS = [
+  'bungalows',
+  'flats',
+  'shops',
+  'parking',
+  'specifications',
+  'paymentSchedules',
+  'notes',
+  'shopSpecifications',
+  'bookingStatus',
+] as const;
+
+const FIXED_BLOCK_NAMES: Record<(typeof FIXED_BLOCKS)[number], string> = {
+  bungalows: 'Bungalows',
+  flats: 'Flats',
+  shops: 'Shops',
+  parking: 'Parking',
+  specifications: 'Specification',
+  paymentSchedules: 'Payment schedules',
+  notes: 'Notes',
+  shopSpecifications: 'Shop specification',
+  bookingStatus: 'Booking status stamp',
+};
+
+const FLAT_TABLE_ID = /^[a-z0-9]{1,12}$/;
+export const flatTableBlock = (id: string) => `flatTable:${id}`;
+const BLOCK_ID = /^(?:bungalows|flats|shops|parking|specifications|paymentSchedules|notes|shopSpecifications|bookingStatus|flatTable:[a-z0-9]{1,12})$/;
+
+/** A short random id for a new flat table. */
+export function newFlatTableId() {
+  return Math.random().toString(36).slice(2, 10) || 'table';
+}
+
+type LayoutSource = Pick<PriceListProject, 'flatTables' | 'layout'> & Partial<PriceListProject>;
+
+/** Every block this list can place: the fixed ones, plus one per extra flat table. */
+export function layoutBlocks(p: LayoutSource): string[] {
+  return [...FIXED_BLOCKS, ...(p.flatTables || []).map((table) => flatTableBlock(table.id))];
+}
+
+/** The unit tables in their natural order: bungalows, flats, extra flat tables, shops. */
+function unitBlocks(p: LayoutSource) {
+  return ['bungalows', 'flats', ...(p.flatTables || []).map((table) => flatTableBlock(table.id)), 'shops'];
+}
+
+/** Rows in a unit block, or undefined when the block is not a unit table. */
+export function unitBlockRows(p: Partial<PriceListProject>, id: string): PriceListUnit[] | undefined {
+  if (id === 'bungalows') return p.bungalows || [];
+  if (id === 'flats') return p.flats || [];
+  if (id === 'shops') return p.shops || [];
+  if (id.startsWith('flatTable:')) return p.flatTables?.find((table) => flatTableBlock(table.id) === id)?.units || [];
+  return undefined;
+}
+
+/** True when the block has something to draw. */
+export function blockHasContent(p: Partial<PriceListProject>, id: string): boolean {
+  const units = unitBlockRows(p, id);
+  if (units) return units.some((u) => u.name?.trim());
+  switch (id) {
+    case 'parking':
+      return Boolean(p.parking?.some((item) => item.name?.trim()));
+    case 'specifications':
+      return Boolean(p.specifications?.some((s) => s.particular?.trim()));
+    case 'shopSpecifications':
+      return Boolean(p.shopSpecifications?.some((s) => s.particular?.trim()));
+    case 'paymentSchedules':
+      return Boolean(p.paymentSchedules?.some((s) => s.title?.trim() || s.steps.some((step) => step.trim())));
+    case 'notes':
+      return Boolean(p.notes?.some((note) => note.trim()));
+    case 'bookingStatus':
+      return Boolean(p.bookingStatus?.trim());
+    default:
+      return false;
+  }
+}
+
+/** The name shown on a block's card in the layout editor. */
+export function layoutBlockName(p: LayoutSource, id: string) {
+  if (id in FIXED_BLOCK_NAMES) return FIXED_BLOCK_NAMES[id as keyof typeof FIXED_BLOCK_NAMES];
+  const table = p.flatTables?.find((t) => flatTableBlock(t.id) === id);
+  return `Flats: ${table?.title?.trim() || 'untitled table'}`;
+}
+
+/**
+ * The arrangement a list gets from its PDF design: the first unit table with rows
+ * across the top, the rest where the design puts "Flat / shop tables".
+ */
+export function defaultLayout(p: LayoutSource, t: Pick<PdfTemplate, 'leftSections' | 'rightSections'>): PriceListLayout {
+  const units = unitBlocks(p);
+  const headline = units.find((id) => blockHasContent(p, id)) ?? units[0];
+  const others = units.filter((id) => id !== headline);
+  const expand = (section: string) => (section === 'otherUnits' ? others : [section]);
+  const left = t.leftSections.flatMap(expand);
+  const right = t.rightSections.flatMap(expand);
+  const placed = new Set([headline, ...left, ...right]);
+  return { top: [headline], left, right, hidden: layoutBlocks(p).filter((id) => !placed.has(id)) };
+}
+
+/**
+ * The list's layout with every block placed exactly once. Blocks the saved layout
+ * does not mention (a flat table added later) go where the design would put them.
+ */
+export function resolveLayout(p: LayoutSource, t: Pick<PdfTemplate, 'leftSections' | 'rightSections'>): PriceListLayout {
+  const fallback = defaultLayout(p, t);
+  if (!p.layout) return fallback;
+  const known = new Set(layoutBlocks(p));
+  const seen = new Set<string>();
+  const result: PriceListLayout = Object.fromEntries(
+    LAYOUT_ZONES.map((zone) => [
+      zone,
+      (p.layout?.[zone] || []).filter((id) => {
+        if (!known.has(id) || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      }),
+    ]),
+  ) as Record<LayoutZone, string[]>;
+  LAYOUT_ZONES.forEach((zone) => {
+    fallback[zone].forEach((id) => {
+      if (!seen.has(id)) result[zone].push(id);
+    });
+  });
+  if (p.layout.leftWidth !== undefined) result.leftWidth = p.layout.leftWidth;
+  if (p.layout.blocks) result.blocks = p.layout.blocks;
+  return result;
+}
+
+function cleanColor(value: unknown) {
+  return typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value.trim()) ? value.trim().toLowerCase() : undefined;
+}
+
+function cleanNumber(value: unknown, min: number, max: number, step: number) {
+  const n = typeof value === 'number' ? value : Number(value);
+  return value === undefined || value === null || value === '' || !Number.isFinite(n) ? undefined : clamp(roundTo(n, step), min, max);
+}
+
+function cleanBlockStyles(value: unknown): Record<string, BlockStyle> | undefined {
+  if (!isObject(value)) return undefined;
+  const entries = Object.entries(value)
+    .filter(([id, style]) => BLOCK_ID.test(id) && isObject(style))
+    .slice(0, 40)
+    .map(([id, raw]) => {
+      const s = raw as Record<string, unknown>;
+      const width = cleanNumber(s.width, DESIGN_LIMITS.width.min, DESIGN_LIMITS.width.max, 0.01);
+      const scale = cleanNumber(s.scale, DESIGN_LIMITS.scale.min, DESIGN_LIMITS.scale.max, 0.01);
+      const style = compact({
+        width: width === 100 ? undefined : width,
+        scale: scale === 1 ? undefined : scale,
+        title: optional(s.title, 120),
+        color: cleanColor(s.color),
+        fill: cleanColor(s.fill),
+      }) as BlockStyle;
+      return [id, style] as const;
+    })
+    .filter(([, style]) => Object.keys(style).length);
+  return entries.length ? Object.fromEntries(entries) : undefined;
+}
+
+/** Cleans a submitted layout: known block ids only, each once. */
+function cleanLayout(value: unknown): PriceListLayout | undefined {
+  if (!isObject(value)) return undefined;
+  const seen = new Set<string>();
+  const layout: PriceListLayout = Object.fromEntries(
+    LAYOUT_ZONES.map((zone) => [
+      zone,
+      list(value[zone]).filter((id): id is string => {
+        if (typeof id !== 'string' || !BLOCK_ID.test(id) || seen.has(id)) return false;
+        seen.add(id);
+        return true;
+      }),
+    ]),
+  ) as Record<LayoutZone, string[]>;
+  const { min, max, standard } = DESIGN_LIMITS.leftWidth;
+  const leftWidth = cleanNumber(value.leftWidth, min, max, 0.5);
+  if (leftWidth !== undefined && leftWidth !== standard) layout.leftWidth = leftWidth;
+  const blocks = cleanBlockStyles(value.blocks);
+  if (blocks) layout.blocks = blocks;
+  return seen.size || layout.leftWidth !== undefined || blocks ? layout : undefined;
+}
+
+/** Flat tables with a valid, unique id each; rows cleaned, empty tables dropped. */
+function cleanFlatTables(value: unknown): PriceListFlatTable[] {
+  const used = new Set<string>();
+  return list(value)
+    .filter(isObject)
+    .slice(0, 10)
+    .map((table, index) => {
+      let id = typeof table.id === 'string' && FLAT_TABLE_ID.test(table.id) ? table.id : `t${index + 1}`;
+      while (used.has(id)) id = newFlatTableId();
+      used.add(id);
+      return { id, title: cleanText(table.title, SHORT), units: units(table.units).map((u) => compact(u)) };
+    })
+    .filter((table) => table.units.length);
+}
 
 /** Sections drawn in the PDF's left and right columns, in the order listed. */
 export const LEFT_SECTIONS = ['otherUnits', 'parking', 'specifications'] as const;
@@ -352,6 +630,7 @@ export function cleanPriceList(input: unknown): { project?: PriceListProject; er
     footerMessage: optional(input.footerMessage),
     bungalows: units(input.bungalows),
     flats: units(input.flats),
+    flatTables: cleanFlatTables(input.flatTables),
     shops: units(input.shops),
     parking: list(input.parking)
       .filter(isObject)
@@ -365,6 +644,7 @@ export function cleanPriceList(input: unknown): { project?: PriceListProject; er
     specificationNote: optional(input.specificationNote, LONG),
     shopSpecifications: specs(input.shopSpecifications),
     notes: lines(input.notes),
+    layout: cleanLayout(input.layout),
   }) as PriceListProject;
 
   project.bungalows = project.bungalows?.map((u) => compact(u));
@@ -385,7 +665,7 @@ export function cleanPriceList(input: unknown): { project?: PriceListProject; er
   if (!project.contactPhones && !fromCity.has('contactPhones')) errors.push('Contact phone is required.');
   if (fromCity.size && !project.citySlug) errors.push('Choose a city before using its shared details.');
   if (project.citySlug && !SLUG_PATTERN.test(project.citySlug)) errors.push('Choose a city from the list.');
-  if (![project.bungalows, project.flats, project.shops].some((group) => group?.length)) {
+  if (![project.bungalows, project.flats, ...(project.flatTables || []).map((t) => t.units), project.shops].some((group) => group?.length)) {
     errors.push('Add at least one bungalow, flat or shop.');
   }
 
