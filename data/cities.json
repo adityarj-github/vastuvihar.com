@@ -14,7 +14,7 @@
         "email": "patna@vastuvihar.org",
         "phone": "7488538119, 8102926293/4",
         "rera": "BRERAP00015-8/239/R-814/2019",
-        "masterPlan": "/masterplan/patna/p3.jpg",
+        "masterPlan": "/masterplan/patna/p3.webp",
         "models": [
           "aditi"
         ]
@@ -29,7 +29,7 @@
         "email": "patna@vastuvihar.org",
         "phone": "7488538119, 8102926293/4",
         "rera": "BRERAP00015-11/238/R-637/2019",
-        "masterPlan": "/masterplan/patna/p4.jpg",
+        "masterPlan": "/masterplan/patna/p4.webp",
         "models": [
           "ganga-new-2bhk"
         ]
@@ -44,7 +44,7 @@
         "email": "patna@vastuvihar.org",
         "phone": "7488538119, 8102926293/4",
         "rera": "BRERAP0001-10/236/R-330/2019",
-        "masterPlan": "/masterplan/patna/p6.jpg",
+        "masterPlan": "/masterplan/patna/p6.webp",
         "models": [
           "ganga-new-2bhk"
         ]
@@ -59,7 +59,7 @@
         "email": "patna@vastuvihar.org",
         "phone": "7488538119, 8102926293/4",
         "rera": "BRERAP00015-9/237/R-641/2019",
-        "masterPlan": "/masterplan/patna/p7.jpg",
+        "masterPlan": "/masterplan/patna/p7.webp",
         "models": [
           "jayanti-bungalow",
           "gayatri-row-house"
@@ -75,12 +75,32 @@
         "email": "patna@vastuvihar.org",
         "phone": "7488538119, 8102926293/4",
         "rera": "Approved",
-        "masterPlan": "/masterplan/patna/p8.jpg",
+        "masterPlan": "/masterplan/patna/p8.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "yamuna-bungalow",
           "jayanti-bungalow",
           "ganga-new-2bhk"
+        ]
+      },
+      {
+        "id": "phase-09",
+        "label": "PH-09",
+        "location": "Patna, Bihar",
+        "heading": "Patna PH-09 Introduction",
+        "description": "Explore Vastu Vihar PH-09 in Patna, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Patna, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/patna/p9.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow",
+          "ananta-bungalow",
+          "ceo-bungalow"
         ]
       }
     ]
@@ -96,11 +116,11 @@
         "location": "Gaya, Bihar",
         "heading": "Gaya Phase-02",
         "description": "Gaya Phase-02 project details are pending verification.",
-        "siteAddress": "",
-        "email": "",
-        "phone": "",
+        "siteAddress": "Gaya, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/gaya/p2.webp",
         "models": []
       },
       {
@@ -113,7 +133,7 @@
         "email": "gaya@vastuvihar.org",
         "phone": "7488535291, 7488047028",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/gaya/p3.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -130,7 +150,7 @@
         "email": "gaya@vastuvihar.org",
         "phone": "7488535291",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/gaya/p4.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -147,7 +167,7 @@
         "email": "gaya@vastuvihar.org",
         "phone": "7488535291",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/gaya/p5.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -166,13 +186,64 @@
         "email": "gaya@vastuvihar.org",
         "phone": "7488535291",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/gaya/p6.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow"
         ]
+      },
+      {
+        "id": "phase-07",
+        "label": "PH-07",
+        "location": "Gaya, Bihar",
+        "heading": "Gaya PH-07 Introduction",
+        "description": "Explore Vastu Vihar PH-07 in Gaya, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Gaya, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/gaya/p7.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow",
+          "godawari-bungalow",
+          "ambika-bungalow"
+        ]
+      },
+      {
+        "id": "phase-08",
+        "label": "PH-08",
+        "location": "Gaya, Bihar",
+        "heading": "Gaya PH-08 Introduction",
+        "description": "Explore Vastu Vihar PH-08 in Gaya, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Gaya, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/gaya/p8.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow"
+        ]
+      },
+      {
+        "id": "phase-10",
+        "label": "PH-10",
+        "location": "Gaya, Bihar",
+        "heading": "Gaya PH-10 Introduction",
+        "description": "Explore Vastu Vihar PH-10 in Gaya, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Gaya, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/gaya/p10.webp",
+        "models": []
       }
     ]
   },
@@ -191,7 +262,7 @@
         "email": "bhagalpur@vastuvihar.org",
         "phone": "7488535249, 7488538169",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bhagalpur/p1.webp",
         "models": [
           "jayanti-bungalow",
           "kaveri-bungalow",
@@ -208,7 +279,7 @@
         "email": "bhagalpur@vastuvihar.org",
         "phone": "7488535249, 7488538169",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bhagalpur/p2.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -236,7 +307,7 @@
         "email": "ara@vastuvihar.org",
         "phone": "8102921821, 7488049821",
         "rera": "BRERAP00015-15/365/R-615/2019",
-        "masterPlan": "/masterplan/ara/1.jpg",
+        "masterPlan": "/masterplan/ara/p1.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "yamuna-bungalow",
@@ -255,13 +326,16 @@
         "email": "ara@vastuvihar.org",
         "phone": "8102921821",
         "rera": "BRERAP00015-2/364/R-711/2019",
-        "masterPlan": "/masterplan/ara/2.jpg",
+        "masterPlan": "/masterplan/ara/p2.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "yamuna-bungalow",
           "jayanti-bungalow",
           "godawari-bungalow",
-          "simplex-bungalow"
+          "simplex-bungalow",
+          "kaveri-bungalow",
+          "gayatri-row-house",
+          "nano"
         ]
       },
       {
@@ -274,11 +348,58 @@
         "email": "ara@vastuvihar.org",
         "phone": "8102921821",
         "rera": "BRERAP00015-80/114/R-1427/2022",
-        "masterPlan": "/masterplan/ara/3.jpg",
+        "masterPlan": "/masterplan/ara/p3.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
           "simplex-bungalow"
+        ]
+      },
+      {
+        "id": "phase-04",
+        "label": "PH-04",
+        "location": "Ara, Bihar",
+        "heading": "Ara PH-04 Introduction",
+        "description": "Explore Vastu Vihar PH-04 in Ara, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Ara, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/ara/p4.webp",
+        "models": []
+      },
+      {
+        "id": "phase-05",
+        "label": "PH-05",
+        "location": "Ara, Bihar",
+        "heading": "Ara PH-05 Introduction",
+        "description": "Explore Vastu Vihar PH-05 in Ara, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Ara, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/ara/p5.webp",
+        "models": [
+          "yamuna-bungalow",
+          "simplex-bungalow"
+        ]
+      },
+      {
+        "id": "phase-06",
+        "label": "PH-06",
+        "location": "Ara, Bihar",
+        "heading": "Ara PH-06 Introduction",
+        "description": "Explore Vastu Vihar PH-06 in Ara, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Ara, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/ara/p6.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow"
         ]
       }
     ]
@@ -298,7 +419,7 @@
         "email": "aurangabad@vastuvihar.org",
         "phone": "9386256118, 7488041827",
         "rera": "BRERAP00015-51/838/R-776/2019",
-        "masterPlan": "/masterplan/aurangabad/1.jpg",
+        "masterPlan": "/masterplan/aurangabad/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -318,13 +439,32 @@
         "email": "aurangabad@vastuvihar.org",
         "phone": "9386256118, 7488041827",
         "rera": "In Progress(Approved)",
-        "masterPlan": "/masterplan/aurangabad/2.jpg",
+        "masterPlan": "/masterplan/aurangabad/p2.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "godawari-bungalow",
           "kaveri-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "yamuna-bungalow"
+        ]
+      },
+      {
+        "id": "phase-03",
+        "label": "PH-03",
+        "location": "Aurangabad, Bihar",
+        "heading": "Aurangabad PH-03 Introduction",
+        "description": "Explore Vastu Vihar PH-03 in Aurangabad, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Aurangabad, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/aurangabad/p3.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow"
         ]
       }
     ]
@@ -344,7 +484,7 @@
         "email": "biharsharif@vastuvihar.org",
         "phone": "7488538197",
         "rera": "",
-        "masterPlan": "/masterplan/biharsharif/1.JPG",
+        "masterPlan": "/masterplan/biharsharif/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -361,13 +501,50 @@
         "email": "biharsharif@vastuvihar.org",
         "phone": "8102921825",
         "rera": "BRERAP00015-14/367/R-509/2019",
-        "masterPlan": "/masterplan/biharsharif/2.jpg",
+        "masterPlan": "/masterplan/biharsharif/p2.webp",
         "models": [
           "yamuna-bungalow",
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "godawari-bungalow",
           "ganga-new-2bhk"
+        ]
+      },
+      {
+        "id": "phase-05",
+        "label": "PH-05",
+        "location": "Bihar Sharif, Bihar",
+        "heading": "Bihar Sharif PH-05 Introduction",
+        "description": "Explore Vastu Vihar PH-05 in Bihar Sharif, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Bihar Sharif, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/biharsharif/p5.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow",
+          "ananta-bungalow"
+        ]
+      },
+      {
+        "id": "phase-06",
+        "label": "PH-06",
+        "location": "Bihar Sharif, Bihar",
+        "heading": "Bihar Sharif PH-06 Introduction",
+        "description": "Explore Vastu Vihar PH-06 in Bihar Sharif, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Bihar Sharif, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/biharsharif/p6.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "ananta-bungalow"
         ]
       }
     ]
@@ -387,7 +564,7 @@
         "email": "buxar@vastuvihar.org",
         "phone": "8102921842",
         "rera": "",
-        "masterPlan": "/masterplan/buxar/1.jpg",
+        "masterPlan": "/masterplan/buxar/p1.webp",
         "models": [
           "jayanti-bungalow",
           "simplex-bungalow"
@@ -403,7 +580,7 @@
         "email": "buxar@vastuvihar.org",
         "phone": "8102921842",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/buxar/p2.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow"
@@ -419,7 +596,7 @@
         "email": "buxar@vastuvihar.org",
         "phone": "8102921842",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/buxar/p3.webp",
         "models": [
           "jayanti-bungalow",
           "simplex-bungalow"
@@ -442,7 +619,7 @@
         "email": "dehrionsone@vastuvihar.org",
         "phone": "9386256112, 9386256113",
         "rera": "BRERA00015-52/837/R-786/2019",
-        "masterPlan": "/masterplan/dehri/1.jpg",
+        "masterPlan": "/masterplan/dehri/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -461,7 +638,7 @@
         "email": "dehrionsone@vastuvihar.org",
         "phone": "9386256112, 9386256113",
         "rera": "BRERA00015-63/1048/R-841/2019",
-        "masterPlan": "/masterplan/dehri/2.jpg",
+        "masterPlan": "/masterplan/dehri/p2.webp",
         "models": [
           "yamuna-bungalow",
           "yamuna-bungalow-7bhk",
@@ -469,7 +646,25 @@
           "kaveri-bungalow",
           "godawari-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "gayatri-row-house"
+        ]
+      },
+      {
+        "id": "phase-03",
+        "label": "PH-03",
+        "location": "Dehri-On-Sone, Bihar",
+        "heading": "Dehri-On-Sone PH-03 Introduction",
+        "description": "Explore Vastu Vihar PH-03 in Dehri-On-Sone, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Dehri-On-Sone, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/dehri/p3.webp",
+        "models": [
+          "yamuna-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow"
         ]
       }
     ]
@@ -489,7 +684,7 @@
         "email": "jehanabad@vastuvihar.org",
         "phone": "7488538120, 7488538179",
         "rera": "BRERAP00015-24/762/R-635/2019",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/jehanabad/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -514,12 +709,14 @@
         "email": "munger@vastuvihar.org",
         "phone": "07488538169, 09386256130",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/munger/p1.webp",
         "models": [
           "jayanti-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "yamuna-bungalow",
+          "nano"
         ]
       }
     ]
@@ -539,7 +736,7 @@
         "email": "sasaram@vastuvihar.org",
         "phone": "7488047021, 8102921845",
         "rera": "In Progress (Approved)",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/sasaram/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -558,7 +755,7 @@
         "email": "sasaram@vastuvihar.org",
         "phone": "7488047021, 8102921845",
         "rera": "In Progress (Approved)",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/sasaram/p2.webp",
         "models": [
           "jayanti-bungalow",
           "godawari-bungalow",
@@ -575,12 +772,47 @@
         "email": "sasaram@vastuvihar.org",
         "phone": "7488047021, 8102921845",
         "rera": "In Progress (Approved)",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/sasaram/p3.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "godawari-bungalow",
           "ganga-new-2bhk"
+        ]
+      },
+      {
+        "id": "phase-06",
+        "label": "PH-06",
+        "location": "Sasaram, Bihar",
+        "heading": "Sasaram PH-06 Introduction",
+        "description": "Explore Vastu Vihar PH-06 in Sasaram, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Sasaram, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/sasaram/p6.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow"
+        ]
+      },
+      {
+        "id": "phase-07",
+        "label": "PH-07",
+        "location": "Sasaram, Bihar",
+        "heading": "Sasaram PH-07 Introduction",
+        "description": "Explore Vastu Vihar PH-07 in Sasaram, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Sasaram, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/sasaram/p7.webp",
+        "models": [
+          "yamuna-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow"
         ]
       }
     ]
@@ -600,13 +832,16 @@
         "email": "samastipur@vastuvihar.org",
         "phone": "9386256139, 8102921860",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/samastipur/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "ambika-bungalow",
+          "aditi",
+          "nano"
         ]
       }
     ]
@@ -626,7 +861,7 @@
         "email": "varanasi@vastuvihar.org",
         "phone": "9369997216, 7520064645",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/varanasi/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -644,7 +879,7 @@
         "email": "varanasi@vastuvihar.org",
         "phone": "9369997216, 7520064645",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/varanasi/p2.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -670,13 +905,16 @@
         "email": "sitamarhi@vastuvihar.org",
         "phone": "7061383088",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/sitamarhi/p1.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "kaveri-bungalow",
           "godawari-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "yamuna-bungalow",
+          "simplex-bungalow",
+          "nano"
         ]
       }
     ]
@@ -696,14 +934,15 @@
         "email": "bettiah@vastuvihar.org",
         "phone": "9386256109",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bettiah/p1.webp",
         "models": [
           "yamuna-bungalow",
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "gayatri-row-house",
           "kaveri-bungalow",
-          "simplex-bungalow"
+          "simplex-bungalow",
+          "nano"
         ]
       }
     ]
@@ -723,11 +962,13 @@
         "email": "darbhanga@vastuvihar.org",
         "phone": "7488538162, 7488047033",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/darbhanga/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
-          "simplex-bungalow"
+          "simplex-bungalow",
+          "ganga-new-2bhk",
+          "aditi"
         ]
       },
       {
@@ -740,14 +981,15 @@
         "email": "darbhanga@vastuvihar.org",
         "phone": "7488538162, 7488047033",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/darbhanga/p2.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
           "godawari-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "nano"
         ]
       },
       {
@@ -760,14 +1002,15 @@
         "email": "darbhanga@vastuvihar.org",
         "phone": "7488538162, 7488047033",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/darbhanga/p3.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
           "godawari-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "nano"
         ]
       }
     ]
@@ -787,7 +1030,7 @@
         "email": "hajipur@vastuvihar.org",
         "phone": "7488538139,7488538151",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/hajipur/p3.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -806,7 +1049,7 @@
         "email": "hajipur@vastuvihar.org",
         "phone": "7488538139,7488538151",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/hajipur/p5.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -825,11 +1068,40 @@
         "email": "hajipur@vastuvihar.org",
         "phone": "8102921819,7488538151",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/hajipur/p6.webp",
         "models": [
           "jayanti-bungalow",
-          "simplex-bungalow"
+          "simplex-bungalow",
+          "yamuna-bungalow",
+          "kaveri-bungalow",
+          "godawari-bungalow"
         ]
+      },
+      {
+        "id": "phase-01",
+        "label": "PH-01",
+        "location": "Hajipur, Bihar",
+        "heading": "Hajipur PH-01 Introduction",
+        "description": "Explore Vastu Vihar PH-01 in Hajipur, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Hajipur, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/hajipur/p1.webp",
+        "models": []
+      },
+      {
+        "id": "phase-02",
+        "label": "PH-02",
+        "location": "Hajipur, Bihar",
+        "heading": "Hajipur PH-02 Introduction",
+        "description": "Explore Vastu Vihar PH-02 in Hajipur, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Hajipur, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/hajipur/p2.webp",
+        "models": []
       }
     ]
   },
@@ -854,7 +1126,8 @@
           "kaveri-bungalow",
           "godawari-bungalow",
           "aditi",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "nano"
         ]
       },
       {
@@ -874,8 +1147,22 @@
           "kaveri-bungalow",
           "godawari-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "nano"
         ]
+      },
+      {
+        "id": "phase-03",
+        "label": "PH-03",
+        "location": "Muzaffarpur, Bihar",
+        "heading": "Muzaffarpur PH-03 Introduction",
+        "description": "Explore Vastu Vihar PH-03 in Muzaffarpur, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Muzaffarpur, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/muzaffarpur/p3.webp",
+        "models": []
       }
     ]
   },
@@ -894,7 +1181,7 @@
         "email": "purnea@vastuvihar.org",
         "phone": "7488535250,7488538128",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/purnia/p1.webp",
         "models": [
           "jayanti-bungalow",
           "yamuna-bungalow",
@@ -912,12 +1199,33 @@
         "email": "purnea@vastuvihar.org",
         "phone": "7488535250,7280023057",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/purnia/p2.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "godawari-bungalow",
           "ganga-new-2bhk"
+        ]
+      },
+      {
+        "id": "phase-04",
+        "label": "PH-04",
+        "location": "Purnia, Bihar",
+        "heading": "Purnia PH-04 Introduction",
+        "description": "Explore Vastu Vihar PH-04 in Purnia, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Purnia, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/purnia/p4.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow",
+          "godawari-bungalow",
+          "ganga-new-2bhk",
+          "nano"
         ]
       }
     ]
@@ -937,13 +1245,14 @@
         "email": "begusarai@vastuvihar.org",
         "phone": "7488048703, 7488048704",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/begusarai/p1.webp",
         "models": [
           "jayanti-bungalow",
           "gayatri-row-house",
           "kaveri-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "yamuna-bungalow"
         ]
       },
       {
@@ -956,7 +1265,7 @@
         "email": "begusarai@vastuvihar.org",
         "phone": "7488048703, 7488048704",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/begusarai/p2.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
@@ -982,7 +1291,7 @@
         "email": "chapra@vastuvihar.org",
         "phone": "7488535202, 8102921832",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/chapra/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1001,7 +1310,7 @@
         "email": "chapra@vastuvihar.org",
         "phone": "7488535202, 8102921832",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/chapra/p2.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1020,7 +1329,7 @@
         "email": "chapra@vastuvihar.org",
         "phone": "7488535202, 8102921832",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/chapra/p3.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1046,14 +1355,15 @@
         "email": "madhubani@vastuvihar.org",
         "phone": "9386256105, 9386256107",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/madhubani/p1.webp",
         "models": [
           "yamuna-bungalow",
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "nano"
         ]
       }
     ]
@@ -1073,7 +1383,7 @@
         "email": "motihari@vastuvihar.org",
         "phone": "7488528332,7488048393",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/motihari/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1094,13 +1404,33 @@
         "email": "motihari@vastuvihar.org",
         "phone": "7488528332,7488048393",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/motihari/p2.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow",
           "aditi",
+          "ganga-new-2bhk"
+        ]
+      },
+      {
+        "id": "phase-03",
+        "label": "PH-03",
+        "location": "Motihari, Bihar",
+        "heading": "Motihari PH-03 Introduction",
+        "description": "Explore Vastu Vihar PH-03 in Motihari, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Motihari, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/motihari/p3.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "kaveri-bungalow",
+          "godawari-bungalow",
+          "ambika-bungalow",
           "ganga-new-2bhk"
         ]
       }
@@ -1121,7 +1451,7 @@
         "email": "katihar@vastuvihar.org",
         "phone": "9386256102, 9386256103",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/katihar/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1129,6 +1459,19 @@
           "simplex-bungalow",
           "ganga-new-2bhk"
         ]
+      },
+      {
+        "id": "phase-02",
+        "label": "PH-02",
+        "location": "Katihar, Bihar",
+        "heading": "Katihar PH-02 Introduction",
+        "description": "Explore Vastu Vihar PH-02 in Katihar, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Katihar, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/katihar/p2.webp",
+        "models": []
       }
     ]
   },
@@ -1153,7 +1496,8 @@
           "jayanti-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "nano"
         ]
       },
       {
@@ -1168,6 +1512,40 @@
         "rera": "",
         "masterPlan": "/masterplan/saharsa/p2.webp",
         "models": []
+      },
+      {
+        "id": "phase-03",
+        "label": "PH-03",
+        "location": "Saharsa, Bihar",
+        "heading": "Saharsa PH-03 Introduction",
+        "description": "Explore Vastu Vihar PH-03 in Saharsa, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Saharsa, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/saharsa/p3.webp",
+        "models": [
+          "yamuna-bungalow",
+          "simplex-bungalow"
+        ]
+      },
+      {
+        "id": "phase-04",
+        "label": "PH-04",
+        "location": "Saharsa, Bihar",
+        "heading": "Saharsa PH-04 Introduction",
+        "description": "Explore Vastu Vihar PH-04 in Saharsa, Bihar. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Saharsa, Bihar (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/saharsa/p4.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "kaveri-bungalow"
+        ]
       }
     ]
   },
@@ -1186,12 +1564,15 @@
         "email": "siwan@vastuvihar.org",
         "phone": "7488538145",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/siwan/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
           "godawari-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "simplex-bungalow",
+          "kaveri-bungalow",
+          "nano"
         ]
       }
     ]
@@ -1211,7 +1592,7 @@
         "email": "marketing.raxaul@vastuvihar.org",
         "phone": "7428992772, 7320885222",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/raxaul/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1238,7 +1619,7 @@
         "email": "siliguri@vastuvihar.org",
         "phone": "8388851487, 8388851490",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/siliguri/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1265,7 +1646,7 @@
         "email": "rourkela@vastuvihar.org",
         "phone": "6287798032, 7488879201",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/rourkela/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1292,7 +1673,7 @@
         "email": "mirzapur@vastuvihar.org",
         "phone": "9369997221/23",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/mirzapur/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1318,7 +1699,7 @@
         "email": "kolkata@vastuvihar.org",
         "phone": "8100915971, 8100915974",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/kolkata/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1392,7 +1773,7 @@
         "email": "asansol@vastuvihar.org",
         "phone": "7797701012, 7797701013",
         "rera": "",
-        "masterPlan": "/masterplan/asansol/p1.jpg",
+        "masterPlan": "/masterplan/asansol/Asansol-Master-Plan.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1417,7 +1798,7 @@
         "email": "alipurduar@vastuvihar.org",
         "phone": "8170028993, 8170028994",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/alipurduar/p1.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "yamuna-bungalow",
@@ -1444,7 +1825,7 @@
         "email": "bhubaneswar@vastuvihar.org",
         "phone": "9337477771, 9337477772",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bhubaneswar/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1469,12 +1850,15 @@
         "email": "ranchi@vastuvihar.org",
         "phone": "8809404710",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/ranchi/p1.webp",
         "models": [
           "yamuna-bungalow",
           "gayatri-row-house",
           "jayanti-bungalow",
-          "kaveri-bungalow"
+          "kaveri-bungalow",
+          "ganga-new-2bhk",
+          "aditi",
+          "nano"
         ]
       },
       {
@@ -1487,7 +1871,7 @@
         "email": "ranchi@vastuvihar.org",
         "phone": "7280023038",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/ranchi/kedal.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1504,7 +1888,7 @@
         "email": "ranchi@vastuvihar.org",
         "phone": "7280023038/39",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/ranchi/p3.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "yamuna-bungalow",
@@ -1522,13 +1906,18 @@
         "email": "ranchi@vastuvihar.org",
         "phone": "8102912046",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/ranchi/p5.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "godawari-bungalow",
           "jayanti-bungalow",
           "aditi",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "yamuna-bungalow",
+          "simplex-bungalow",
+          "ambika-bungalow",
+          "ananta-bungalow",
+          "ceo-bungalow"
         ]
       }
     ]
@@ -1548,7 +1937,7 @@
         "email": "jamshedpur@vastuvihar.org",
         "phone": "7488535256, 7488535258",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/jamshedpur/p5.webp",
         "models": [
           "yamuna-bungalow",
           "gayatri-row-house",
@@ -1567,12 +1956,15 @@
         "email": "jamshedpur@vastuvihar.org",
         "phone": "7488535256, 7488535258",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/jamshedpur/p6.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "godawari-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "yamuna-bungalow",
+          "kaveri-bungalow",
+          "ananta-bungalow"
         ]
       }
     ]
@@ -1592,11 +1984,12 @@
         "email": "dhanbad@vastuvihar.org",
         "phone": "7488535265, 7488535262",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/dhanbad/p1.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "nano"
         ]
       },
       {
@@ -1609,13 +2002,14 @@
         "email": "dhanbad@vastuvihar.org",
         "phone": "9304434579, 7488535265",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/dhanbad/p2.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "godawari-bungalow",
           "jayanti-bungalow",
           "kaveri-bungalow",
-          "simplex-bungalow"
+          "simplex-bungalow",
+          "ganga-new-2bhk"
         ]
       },
       {
@@ -1628,11 +2022,12 @@
         "email": "dhanbad@vastuvihar.org",
         "phone": "7488535265, 7488535262",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/dhanbad/p3.webp",
         "models": [
           "ambika-bungalow",
           "jayanti-bungalow",
-          "godawari-bungalow"
+          "godawari-bungalow",
+          "yamuna-bungalow"
         ]
       }
     ]
@@ -1652,7 +2047,7 @@
         "email": "bokaro@vastuvihar.org",
         "phone": "7488538181, 7488538184",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bokaro/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1671,14 +2066,15 @@
         "email": "bokaro@vastuvihar.org",
         "phone": "7488538181, 7488538184",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bokaro/p2.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
           "kaveri-bungalow",
           "simplex-bungalow",
           "aditi",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "ambika-bungalow"
         ]
       },
       {
@@ -1691,7 +2087,7 @@
         "email": "bokaro@vastuvihar.org",
         "phone": "7488538181, 7488538184",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bokaro/p3.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1709,10 +2105,13 @@
         "email": "bokaro@vastuvihar.org",
         "phone": "7488538181, 7488538184",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bokaro/p4.webp",
         "models": [
           "jayanti-bungalow",
-          "simplex-bungalow"
+          "simplex-bungalow",
+          "yamuna-bungalow",
+          "godawari-bungalow",
+          "ambika-bungalow"
         ]
       },
       {
@@ -1725,10 +2124,11 @@
         "email": "bokaro@vastuvihar.org",
         "phone": "7488538181, 7488538184",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bokaro/p5.webp",
         "models": [
           "jayanti-bungalow",
-          "simplex-bungalow"
+          "simplex-bungalow",
+          "nano"
         ]
       },
       {
@@ -1741,7 +2141,7 @@
         "email": "bokaro@vastuvihar.org",
         "phone": "7488538181, 7488538184",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bokaro/p6.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1759,14 +2159,15 @@
         "email": "bokaro@vastuvihar.org",
         "phone": "7488538181, 7488538184",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bokaro/p7.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "godawari-bungalow",
           "simplex-bungalow",
           "aditi",
-          "ganga-new-2bhk"
+          "ganga-new-2bhk",
+          "ambika-bungalow"
         ]
       },
       {
@@ -1779,12 +2180,29 @@
         "email": "bokaro@vastuvihar.org",
         "phone": "7488538181, 7488538184",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/bokaro/p8.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "jayanti-bungalow",
           "godawari-bungalow",
           "ganga-new-2bhk"
+        ]
+      },
+      {
+        "id": "phase-10",
+        "label": "PH-10",
+        "location": "Bokaro, Jharkhand",
+        "heading": "Bokaro PH-10 Introduction",
+        "description": "Explore Vastu Vihar PH-10 in Bokaro, Jharkhand. Discover the residential project and enquire about home options, current availability, pricing and site visit details through our team.",
+        "siteAddress": "Bokaro, Jharkhand (contact us for exact site address)",
+        "email": "info@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/bokaro/p10.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "godawari-bungalow"
         ]
       }
     ]
@@ -1804,7 +2222,7 @@
         "email": "Hazaribagh@vastuvihar.org",
         "phone": "7280023039 / 8102921849",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/hazaribagh/p1.webp",
         "models": [
           "yamuna-bungalow",
           "gayatri-row-house",
@@ -1822,7 +2240,7 @@
         "email": "Hazaribagh@vastuvihar.org",
         "phone": "7280023039 / 8102921849",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/hazaribagh/p2.webp",
         "models": [
           "yamuna-bungalow",
           "ambika-bungalow",
@@ -1846,7 +2264,7 @@
         "email": "deoghar@vastuvihar.org",
         "phone": "7488659801 / 6203212688 / 7488047026",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/deoghar/p1.webp",
         "models": [
           "yamuna-bungalow",
           "jayanti-bungalow",
@@ -1871,7 +2289,7 @@
         "email": "giridih@vastuvihar.org",
         "phone": "7280077015/16",
         "rera": "",
-        "masterPlan": null,
+        "masterPlan": "/masterplan/giridih/p1.webp",
         "models": [
           "yamuna-bungalow-7bhk",
           "yamuna-bungalow",

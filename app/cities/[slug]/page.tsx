@@ -1,3 +1,4 @@
+import MasterplanGuard from './MasterplanGuard';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import PageLayout from '@/components/PageLayout';
@@ -126,7 +127,7 @@ export default async function CityPage({ params }: CityPageProps) {
           <div className={heroStyles.heroCurve} />
         </section>
 
-        <CityProjects city={city} />
+        <MasterplanGuard><CityProjects city={city} /></MasterplanGuard>
       </main>
     </PageLayout>
   );
