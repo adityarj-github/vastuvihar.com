@@ -260,8 +260,8 @@ export default function CityProjects({ city }: { city: CityData }) {
 
     setPhaseScroll((previous) =>
       previous.overflow === overflow &&
-      previous.left === left &&
-      previous.right === right
+        previous.left === left &&
+        previous.right === right
         ? previous
         : { overflow, left, right }
     );
@@ -523,10 +523,15 @@ export default function CityProjects({ city }: { city: CityData }) {
                     <span className={styles.detailLabel}>Contact</span>
                     <span>{activePhase.phone}</span>
                   </div>
-                  <div className={`${styles.infoItem} ${styles.infoWide}`}>
-                    <span className={styles.detailLabel}>RERA / Approval</span>
-                    <span>{activePhase.rera}</span>
-                  </div>
+                  {activePhase.rera?.trim() &&
+                    !/^(n\/a|na|pending|not available|coming soon|-+)$/i.test(
+                      activePhase.rera.trim()
+                    ) && (
+                      <div className={`${styles.infoItem} ${styles.infoWide}`}>
+                        <span className={styles.detailLabel}>RERA / Approval</span>
+                        <span>{activePhase.rera}</span>
+                      </div>
+                    )}
                 </div>
               </div>
 
