@@ -250,7 +250,7 @@ export default function PdfDesignForm({ value, onChange, open = true }: Props) {
       <details className={styles.section} open={open}>
         <summary>Layout &amp; sections</summary>
         <div className={styles.sectionBody}>
-          <p className={styles.hint}>The first unit table (bungalows, or flats when there are none) always runs across the full width.</p>
+          <p className={styles.hint}>The first unit table (bungalows, or flats when there are none) runs across the full width. A list can drag its tables elsewhere under &quot;PDF layout&quot; in its editor.</p>
           <div className={styles.grid2}>
             <SectionOrder title="Left column" all={LEFT_SECTIONS} shown={t.leftSections} onChange={(v) => set('leftSections', v)} />
             <SectionOrder title="Right column" all={RIGHT_SECTIONS} shown={t.rightSections} onChange={(v) => set('rightSections', v)} />
