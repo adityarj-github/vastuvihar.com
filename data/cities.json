@@ -2297,6 +2297,24 @@
           "simplex-bungalow",
           "ganga-new-2bhk"
         ]
+      },
+      {
+        "id": "phase-03",
+        "label": "PH-03",
+        "location": "Giridih, Jharkhand",
+        "heading": "Giridih Phase-03 Introduction",
+        "description": "Vastu Vihar Giridih Phase-03 is a planned residential township featuring Yamuna, Jayanti, Simplex and Rainbow bungalows, along with apartment provisions. The masterplan includes a swimming pool, temple, designated amenities areas and internal roads ranging from 18 to 25 feet in width.",
+        "siteAddress": "Giridih, Jharkhand",
+        "email": "giridih@vastuvihar.org",
+        "phone": "+91 95340 95340",
+        "rera": "",
+        "masterPlan": "/masterplan/giridih/p3.webp",
+        "models": [
+          "yamuna-bungalow",
+          "jayanti-bungalow",
+          "simplex-bungalow",
+          "rainbow-house-bungalow"
+        ]
       }
     ]
   }
