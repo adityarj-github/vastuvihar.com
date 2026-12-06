@@ -1,0 +1,266 @@
+
+/* ─────────────────────────────────────────
+   Amenities Section
+───────────────────────────────────────── */
+
+.section {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--container-max-width, 1290px);
+  margin-inline: auto;
+  padding: clamp(32px, 5vw, 64px)
+    var(--page-margin, 24px);
+  min-width: 0;
+}
+
+/* ─── Heading ─── */
+
+.heading {
+  margin: 0 0 12px;
+  font-size: clamp(28px, 4vw, 48px);
+  line-height: 1.15;
+  font-weight: 600;
+}
+
+.disclaimer {
+  margin: 0 0 28px;
+  font-size: 14px;
+  line-height: 1.6;
+  opacity: 0.75;
+}
+
+/* ─── Cards Grid ─── */
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+
+  --amenity-circle-size: 48px;
+  --amenity-circle-color: #08AAEC;
+  --amenity-number-color: #011C5B;
+  --amenity-icon-color: #ffffff;
+}
+
+/* ─────────────────────────────────────────
+   Compact Original ValueCard
+───────────────────────────────────────── */
+
+.grid :global(.vv-value-card) {
+  position: relative;
+  height: auto !important;
+  min-height: 200px !important;
+  aspect-ratio: unset !important;
+}
+
+/* ─── Content Spacing ─── */
+
+.grid :global(.vv-value-card__content) {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  align-items: flex-start;
+
+  gap: 10px !important;
+
+  height: auto !important;
+  min-height: 0 !important;
+}
+
+.grid :global(.vv-value-card__title) {
+  margin: 0 !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+}
+
+.grid :global(.vv-value-card__description) {
+  margin: 0 !important;
+  padding: 0 !important;
+
+  flex: none !important;
+  min-height: 0 !important;
+  transform: none !important;
+}
+
+.grid :global(.vv-value-card__description p) {
+  margin: 0 !important;
+  line-height: 1.5;
+}
+
+/* ─────────────────────────────────────────
+   Numbered Circle — Normal State
+───────────────────────────────────────── */
+
+.grid :global(.vv-value-card::before) {
+  content: attr(data-count) "." !important;
+
+  position: absolute !important;
+  inset: 0 auto auto 0 !important;
+
+  width: var(--amenity-circle-size) !important;
+  height: var(--amenity-circle-size) !important;
+
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  border: 0 !important;
+  border-radius: 50% !important;
+
+  background: var(--amenity-circle-color) !important;
+  color: var(--amenity-number-color) !important;
+
+  opacity: 1 !important;
+  visibility: visible !important;
+
+  transform: none !important;
+  scale: 1 !important;
+  rotate: none !important;
+
+  z-index: 21 !important;
+  pointer-events: none;
+
+  transition: color 0.25s ease !important;
+}
+
+/* ─────────────────────────────────────────
+   SVG Icon — Normal State
+───────────────────────────────────────── */
+
+.grid :global(.vv-value-card__icon) {
+  position: absolute !important;
+  inset: 0 auto auto 0 !important;
+
+  width: var(--amenity-circle-size) !important;
+  height: var(--amenity-circle-size) !important;
+
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  background: var(--amenity-circle-color) !important;
+  color: var(--amenity-icon-color) !important;
+
+  border: 0 !important;
+  border-radius: 50% !important;
+
+  opacity: 0 !important;
+  visibility: hidden !important;
+
+  transform: none !important;
+  scale: 1 !important;
+  rotate: none !important;
+
+  overflow: visible !important;
+  clip-path: none !important;
+
+  z-index: 22 !important;
+  pointer-events: none;
+
+  transition:
+    opacity 0.25s ease,
+    visibility 0.25s ease !important;
+}
+
+/* ─── SVG Dimensions & Visibility ─── */
+
+.grid :global(.vv-value-card__icon svg),
+.grid :global(.vv-value-card:hover .vv-value-card__icon svg) {
+  display: block !important;
+
+  width: 24px !important;
+  height: 24px !important;
+
+  flex-shrink: 0;
+
+  opacity: 1 !important;
+  visibility: visible !important;
+
+  transform: none !important;
+  scale: 1 !important;
+  rotate: none !important;
+
+  fill: none !important;
+  stroke: currentColor !important;
+  stroke-width: 1.7 !important;
+}
+
+.grid :global(.vv-value-card__icon svg *) {
+  fill: none !important;
+  stroke: currentColor !important;
+
+  opacity: 1 !important;
+  visibility: visible !important;
+}
+
+/* ─────────────────────────────────────────
+   Hover State — Number to SVG
+───────────────────────────────────────── */
+
+/* Hide number, but keep circle background visible */
+
+.grid :global(.vv-value-card:hover::before) {
+  content: attr(data-count) "." !important;
+
+  display: flex !important;
+
+  opacity: 1 !important;
+  visibility: visible !important;
+
+  background: var(--amenity-circle-color) !important;
+  color: transparent !important;
+
+  transform: none !important;
+  scale: 1 !important;
+
+  z-index: 21 !important;
+}
+
+/* Reveal SVG over the same circle */
+
+.grid :global(.vv-value-card:hover .vv-value-card__icon) {
+  display: flex !important;
+
+  opacity: 1 !important;
+  visibility: visible !important;
+
+  background: var(--amenity-circle-color) !important;
+  color: var(--amenity-icon-color) !important;
+
+  transform: none !important;
+  scale: 1 !important;
+  rotate: none !important;
+
+  z-index: 22 !important;
+}
+
+/* ─────────────────────────────────────────
+   Responsive Layout
+───────────────────────────────────────── */
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .grid :global(.vv-value-card) {
+    min-height: 180px !important;
+  }
+}
+
+/* ─── Reduced Motion ─── */
+
+@media (prefers-reduced-motion: reduce) {
+  .grid :global(.vv-value-card::before),
+  .grid :global(.vv-value-card__icon) {
+    transition: none !important;
+  }
+}

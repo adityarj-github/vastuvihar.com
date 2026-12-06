@@ -1,3 +1,4 @@
+import AboutAmenities from '@/components/about/AboutAmenities';
 import PageLayout from '@/components/PageLayout';
 import { BreadcrumbJsonLd } from '@/components/JsonLd';
 
@@ -30,7 +31,9 @@ export default function AboutUsPage() {
               <div className="about-page">
                 <AboutHeader />
                 <AboutStats />
+                <div data-about-story-gap="true" aria-hidden="true" style={{ height: "clamp(24px, 4vw, 56px)" }} />
                 <AboutMilestones />
+                <AboutAmenities />
                 <AboutLeadership />
                 <AboutTestimonials />
               </div>
