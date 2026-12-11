@@ -95,6 +95,59 @@ function toProject(f: Form): PriceListProject {
   };
 }
 
+
+// The prompt and validator use the same field template.
+const importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', landArea: '', deluxePrice: '', luxuryPrice: '' };
+const importSpec = { particular: '', deluxe: '', luxury: '' };
+const importShape = {
+  projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',
+  siteAddress: '', contactPhones: '', email: '', bookingStatus: '', footerMessage: '',
+  bungalows: [importUnit], flats: [importUnit], shops: [importUnit],
+  flatTables: [{ title: '', units: [importUnit] }],
+  parking: [{ name: '', size: '', price: '' }],
+  paymentSchedules: [{ title: '', steps: [''] }],
+  specifications: [importSpec], specificationNote: '',
+  shopSpecifications: [{ particular: '', deluxe: '' }], notes: [''],
+};
+const extractionPrompt = [
+  'Transcribe this Vastu Vihar price-list image into one JSON object. Return JSON only.',
+  'Use the field template below. Repeated objects illustrate row structure. Use [] for absent sections.',
+  'Preserve row order, language, dates, currency, Indian digit grouping and units. Keep all values as strings.',
+  'Use empty strings for missing or unreadable text. Never invent prices, contact details or dates.',
+  'Use deluxePrice for a single price and deluxe for a single specification grade. Keep luxury separate.',
+  'Place additional named flat tables in flatTables. Keep each schedule and its steps together.',
+  'Keep legal notes verbatim, without list numbering. Omit decorative headings and signatures.',
+  JSON.stringify(importShape, null, 2),
+].join('\n');
+
+function checkImport(value: unknown, template: unknown, path: string): void {
+  if (typeof template === 'string') {
+    if (typeof value !== 'string') throw new Error(path + ' must be text in double quotes.');
+    return;
+  }
+  if (Array.isArray(template)) {
+    if (!Array.isArray(value)) throw new Error(path + ' must be an array.');
+    value.forEach((item, i) => checkImport(item, template[0], path + '[' + i + ']'));
+    return;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(path + ' must be an object.');
+  const fields = template as Record<string, unknown>;
+  for (const [key, item] of Object.entries(value)) {
+    if (!Object.prototype.hasOwnProperty.call(fields, key)) throw new Error('Unknown field: ' + path + '.' + key);
+    checkImport(item, fields[key], path + '.' + key);
+  }
+  for (const key of ['name', 'particular', 'steps', 'title', 'units']) {
+    if (key in fields && !(key in value)) throw new Error(path + '.' + key + ' is missing.');
+  }
+}
+
+function parseImport(raw: string): PriceListProject {
+  const data = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
+  checkImport(data, importShape, 'project');
+  if (!Object.keys(data).length) throw new Error('Paste a price-list object with at least one field.');
+  return { projectName: '', effectiveDate: '', officeAddress: '', siteAddress: '', contactPhones: '',
+    notes: [], paymentSchedules: [], ...data, slug: slugify(data.projectName || '') };
+}
 function move<T>(items: T[], index: number, by: number) {
   const next = [...items];
   const [item] = next.splice(index, 1);
@@ -383,6 +436,38 @@ export default function PriceListEditor({
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+
+  const [jsonText, setJsonText] = useState('');
+  const [importMessage, setImportMessage] = useState('');
+  const promptBox = useRef<HTMLTextAreaElement>(null);
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(extractionPrompt);
+      setImportMessage('Prompt copied.');
+    } catch {
+      promptBox.current?.focus();
+      promptBox.current?.select();
+      setImportMessage('Prompt selected. Press Ctrl+C or Command+C to copy.');
+    }
+  }
+
+  function loadJson() {
+    try {
+      const imported = parseImport(jsonText);
+      const draft = toForm(imported, cities);
+      if ((dirty || target.project.projectName) && !window.confirm('Replace the current price-list details with the pasted JSON?')) return;
+      setForm(draft);
+      setSlugTouched(false);
+      setSelectedBlock(null);
+      setLayoutHistory({ past: [], future: [] });
+      setDirty(true);
+      setError('');
+      setImportMessage('Loaded into the form. Review the city, prices and any blank fields before saving.');
+    } catch (err) {
+      setImportMessage(err instanceof Error ? err.message : 'Invalid price-list JSON.');
+    }
+  }
   async function save() {
     setSaving(true);
     setError('');
@@ -482,6 +567,28 @@ export default function PriceListEditor({
 
       <div className={styles.editorLayout}>
         <div className={styles.editorForm}>
+
+          {target.isNew && (
+            <details className={styles.section}>
+              <summary>Add from JSON</summary>
+              <div className={styles.sectionBody}>
+                <label className={styles.field}>Image extraction prompt
+                  <textarea ref={promptBox} rows={4} readOnly value={extractionPrompt} />
+                </label>
+                <button type="button" className={styles.small} onClick={copyPrompt}>Copy prompt</button>
+                <label className={styles.field}>Price-list JSON
+                  <textarea rows={8} spellCheck={false} value={jsonText} onChange={(e) => {
+                    setJsonText(e.target.value);
+                    setImportMessage('');
+                  }} />
+                </label>
+                <button type="button" className={styles.secondary} disabled={!jsonText.trim() || saving} onClick={loadJson}>
+                  Load into form
+                </button>
+                <p role="status" className={styles.hint}>{importMessage}</p>
+              </div>
+            </details>
+          )}
           <details className={styles.section} open>
             <summary>Project details</summary>
             <div className={styles.sectionBody}>
