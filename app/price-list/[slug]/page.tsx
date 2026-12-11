@@ -74,12 +74,9 @@ function DataTable({
   const hasLuxury = items.some((item) => item.luxuryPrice);
 
   return (
-    <section className={styles.dataSection}>
+    <section className={styles.unitCard}>
       <div className={styles.sectionTitleRow}>
-        <div>
-          <span className={styles.kicker}>Unit options</span>
-          <h2 className={styles.headPrice}>{title}</h2>
-        </div>
+        <h2 className={styles.headPrice}>{title}</h2>
         <span>{items.length.toString().padStart(2, '0')} options</span>
       </div>
 
@@ -87,23 +84,53 @@ function DataTable({
         <table className={styles.table}>
           <thead>
             <tr>
-              <th>Unit</th>
-              {hasModel && <th>Model</th>}
-              {hasCarpet && <th>Carpet Area</th>}
-              {hasBuiltUp && <th>Built-up Area</th>}
-              {hasLand && <th>Land Area</th>}
-              {hasDeluxe && <th>Deluxe Price</th>}
-              {hasLuxury && <th>Luxury Price</th>}
+              <th scope="col">Unit</th>
+              {hasModel && <th scope="col">Model</th>}
+              {hasCarpet && <th scope="col">Carpet Area</th>}
+              {hasBuiltUp && <th scope="col">Built-up Area</th>}
+              {hasLand && <th scope="col">Land Area</th>}
+              {hasDeluxe && <th scope="col">{hasLuxury ? 'Deluxe Price' : 'Price'}</th>}
+              {hasLuxury && <th scope="col">Luxury Price</th>}
             </tr>
           </thead>
           <tbody>
             {items.map((item, index) => (
               <tr key={`${item.name}-${index}`}>
-                <td><strong>{item.name}</strong></td>
+                <th scope="row">{item.name}</th>
                 {hasModel && <td>{item.model || '—'}</td>}
-                {hasCarpet && <td>{item.carpetArea ? `${item.carpetArea} sq.ft.` : '—'}</td>}
-                {hasBuiltUp && <td>{item.builtUpArea ? `${item.builtUpArea} sq.ft.` : '—'}</td>}
-                {hasLand && <td>{item.landArea ? `${item.landArea} sq.ft.` : '—'}</td>}
+                {hasCarpet && (
+                  <td>
+                    {item.carpetArea ? (
+                      <>
+                        {item.carpetArea} <span className={styles.areaUnit}>sq.ft.</span>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                )}
+                {hasBuiltUp && (
+                  <td>
+                    {item.builtUpArea ? (
+                      <>
+                        {item.builtUpArea} <span className={styles.areaUnit}>sq.ft.</span>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                )}
+                {hasLand && (
+                  <td>
+                    {item.landArea ? (
+                      <>
+                        {item.landArea} <span className={styles.areaUnit}>sq.ft.</span>
+                      </>
+                    ) : (
+                      '—'
+                    )}
+                  </td>
+                )}
                 {hasDeluxe && <td className={styles.priceCell}>{formatPrice(item.deluxePrice)}</td>}
                 {hasLuxury && <td className={styles.priceCell}>{formatPrice(item.luxuryPrice)}</td>}
               </tr>
@@ -121,6 +148,50 @@ export default async function PriceListDetailPage({ params }: PageProps) {
 
   if (!found) notFound();
   const { project, pdfTemplate } = found;
+
+  const unitTables = [
+    project.bungalows?.length ? <DataTable key="bungalows" title="Bungalows" items={project.bungalows} /> : null,
+    project.flats?.length ? <DataTable key="flats" title="Flats" items={project.flats} /> : null,
+    ...(project.flatTables || [])
+      .filter((table) => table.units?.length)
+      .map((table, index) => (
+        <DataTable key={`flat-table-${index}`} title={table.title || 'Flats'} items={table.units} />
+      )),
+    project.shops?.length ? <DataTable key="shops" title="Shops" items={project.shops} /> : null,
+    project.parking?.length ? (
+      <section key="parking" className={styles.unitCard}>
+        <div className={styles.sectionTitleRow}>
+          <h2 className={styles.headPrice}>Parking</h2>
+          <span>{project.parking.length.toString().padStart(2, '0')} options</span>
+        </div>
+        <div className={styles.tableShell}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th scope="col">Type</th>
+                <th scope="col">Size</th>
+                <th scope="col">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {project.parking.map((item, index) => (
+                <tr key={`${item.name}-${index}`}>
+                  <th scope="row">{item.name}</th>
+                  <td>{item.size || '—'}</td>
+                  <td className={styles.priceCell}>{formatPrice(item.price)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    ) : null,
+  ].filter(Boolean);
+
+  const specs = project.specifications || [];
+  const hasLuxurySpec = specs.some((item) => item.luxury);
+  const specMid = Math.ceil(specs.length / 2);
+  const specColumns = specs.length > 1 ? [specs.slice(0, specMid), specs.slice(specMid)] : specs.length ? [specs] : [];
 
   return (
     <PageLayout route="price-list-detail">
@@ -145,66 +216,34 @@ export default async function PriceListDetailPage({ params }: PageProps) {
 
         <section className={styles.projectIntro}>
           <div className={styles.container}>
-            <div className={styles.projectIntroGrid}>
-              <div>
-                <span className={styles.kicker}>Project price list</span>
-                <h2 className={styles.headPrice}>Project information</h2>
+            <div className={styles.contactGrid}>
+              <div className={styles.infoItem}><span>Office</span><strong>{project.officeAddress}</strong></div>
+              <div className={styles.infoItem}><span>Site</span><strong>{project.siteAddress}</strong></div>
+              <div className={styles.infoItem}><span>Phone</span><strong>{project.contactPhones}</strong></div>
+              <div className={styles.infoItem}>
+                <span>Email</span>
+                {project.email ? <a href={`mailto:${project.email}`}>{project.email}</a> : <strong>—</strong>}
               </div>
+            </div>
 
-              <div className={styles.contactGrid}>
-                <div className={styles.infoItem}><span>Office</span><strong>{project.officeAddress}</strong></div>
-                <div className={styles.infoItem}><span>Site</span><strong>{project.siteAddress}</strong></div>
-                <div className={styles.infoItem}><span>Phone</span><strong>{project.contactPhones}</strong></div>
-                <div className={styles.infoItem}>
-                  <span>Email</span>
-                  {project.email ? <a href={`mailto:${project.email}`}>{project.email}</a> : <strong>—</strong>}
-                </div>
-              </div>
+            <div className={styles.introActions}>
+              <DownloadPriceListButton project={project} template={pdfTemplate} className={styles.downloadButton} />
+              <a className={styles.callButton} href={`tel:${project.contactPhones.split(/[\/,]/)[0].trim()}`}>Call project team</a>
+              {project.email ? <a className={styles.emailButton} href={`mailto:${project.email}`}>Send email</a> : null}
             </div>
           </div>
         </section>
 
         <div className={styles.container}>
-          <DataTable title="Bungalows" items={project.bungalows || []} />
-          <DataTable title="Flats" items={project.flats || []} />
-          {(project.flatTables || []).map((table, index) => (
-            <DataTable key={`flat-table-${index}`} title={table.title || 'Flats'} items={table.units} />
-          ))}
-          <DataTable title="Shops" items={project.shops || []} />
-
-          {project.parking?.length ? (
-            <section className={styles.dataSection}>
-              <div className={styles.sectionTitleRow}>
-                <div>
-                  <span className={styles.kicker}>Additional options</span>
-                  <h2 className={styles.headPrice}>Parking</h2>
-                </div>
-              </div>
-              <div className={styles.tableShell}>
-                <table className={styles.table}>
-                  <thead><tr><th>Type</th><th>Size</th><th>Price</th></tr></thead>
-                  <tbody>
-                    {project.parking.map((item, index) => (
-                      <tr key={`${item.name}-${index}`}>
-                        <td><strong>{item.name}</strong></td>
-                        <td>{item.size}</td>
-                        <td className={styles.priceCell}>
-                          {formatPrice(item.price)}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </section>
+          {unitTables.length ? (
+            <div className={`${styles.unitGrid} ${unitTables.length === 1 ? styles.unitGridSingle : ''}`}>
+              {unitTables}
+            </div>
           ) : null}
 
           <section className={styles.paymentSection}>
             <div className={styles.sectionTitleRow}>
-              <div>
-                <span className={styles.kicker}>Purchase process</span>
-                <h2 className={styles.headPrice}>Payment schedule</h2>
-              </div>
+              <h2 className={styles.headPrice}>Payment schedule</h2>
             </div>
 
             <div className={styles.scheduleGrid}>
@@ -225,28 +264,35 @@ export default async function PriceListDetailPage({ params }: PageProps) {
             </div>
           </section>
 
-          {project.specifications?.length ? (
+          {specColumns.length ? (
             <section className={styles.dataSection}>
               <div className={styles.sectionTitleRow}>
-                <div>
-                  <span className={styles.kicker}>Construction details</span>
-                  <h2 className={styles.headPrice}>Specifications</h2>
-                </div>
+                <h2 className={styles.headPrice}>Specifications</h2>
               </div>
 
-              <div className={styles.tableShell}>
-                <table className={styles.table}>
-                  <thead><tr><th>Particular</th><th>Deluxe</th><th>Luxury</th></tr></thead>
-                  <tbody>
-                    {project.specifications.map((item, index) => (
-                      <tr key={`${item.particular}-${index}`}>
-                        <td><strong>{item.particular}</strong></td>
-                        <td>{item.deluxe || '—'}</td>
-                        <td>{item.luxury || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className={`${styles.specGrid} ${specColumns.length === 1 ? styles.specGridSingle : ''}`}>
+                {specColumns.map((rows, colIndex) => (
+                  <div className={styles.tableShell} key={`spec-col-${colIndex}`}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th scope="col">Particular</th>
+                          <th scope="col">{hasLuxurySpec ? 'Deluxe' : 'Specification'}</th>
+                          {hasLuxurySpec && <th scope="col">Luxury</th>}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((item, index) => (
+                          <tr key={`${item.particular}-${colIndex}-${index}`}>
+                            <th scope="row">{item.particular}</th>
+                            <td>{item.deluxe || '—'}</td>
+                            {hasLuxurySpec && <td>{item.luxury || '—'}</td>}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ))}
               </div>
 
               {project.specificationNote ? <p className={styles.specNote}>{project.specificationNote}</p> : null}
@@ -256,19 +302,21 @@ export default async function PriceListDetailPage({ params }: PageProps) {
           {project.shopSpecifications?.length ? (
             <section className={styles.dataSection}>
               <div className={styles.sectionTitleRow}>
-                <div>
-                  <span className={styles.kicker}>Commercial units</span>
-                  <h2 className={styles.headPrice}>Shop specifications</h2>
-                </div>
+                <h2 className={styles.headPrice}>Shop specifications</h2>
               </div>
 
               <div className={styles.tableShell}>
                 <table className={styles.table}>
-                  <thead><tr><th>Particular</th><th>Specification</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th scope="col">Particular</th>
+                      <th scope="col">Specification</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {project.shopSpecifications.map((item, index) => (
                       <tr key={`${item.particular}-${index}`}>
-                        <td><strong>{item.particular}</strong></td>
+                        <th scope="row">{item.particular}</th>
                         <td>{item.deluxe || item.luxury || '—'}</td>
                       </tr>
                     ))}
@@ -279,11 +327,8 @@ export default async function PriceListDetailPage({ params }: PageProps) {
           ) : null}
 
           <section className={styles.notesSection}>
-            <div className={styles.notesGrid}>
-              <div>
-                <span className={styles.kicker}>Important</span>
-                <h2>Notes & terms</h2>
-              </div>
+            <div className={styles.notesCard}>
+              <h2>Notes & terms</h2>
 
               <div className={styles.notesList}>
                 {project.notes.map((note, index) => (
@@ -293,19 +338,6 @@ export default async function PriceListDetailPage({ params }: PageProps) {
                   </div>
                 ))}
               </div>
-            </div>
-          </section>
-
-          <section className={styles.footerCta}>
-            <div>
-              <span className={styles.kicker}>Need help?</span>
-              <h2>{project.footerMessage || 'Contact our project team'}</h2>
-            </div>
-
-            <div className={styles.footerActions}>
-              <DownloadPriceListButton project={project} template={pdfTemplate} className={styles.downloadButton} />
-              <a href={`tel:${project.contactPhones.split(/[\/,]/)[0].trim()}`}>Call project team</a>
-              {project.email ? <a href={`mailto:${project.email}`}>Send email</a> : null}
             </div>
           </section>
         </div>
