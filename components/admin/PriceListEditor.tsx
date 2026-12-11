@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  cleanPriceList,
   applyCityDetails,
   cityHas,
   defaultLayout,
@@ -441,6 +442,59 @@ export default function PriceListEditor({
   const [importMessage, setImportMessage] = useState('');
   const promptBox = useRef<HTMLTextAreaElement>(null);
 
+
+  const [batchState, setBatchState] = useState('');
+  const [batchCity, setBatchCity] = useState('');
+  const [batchText, setBatchText] = useState('');
+  const [batchMessage, setBatchMessage] = useState('');
+
+  async function createPhaseBatch() {
+    const city = cities.find(c => c.slug === batchCity && c.state === batchState);
+    if (!city || saving) return;
+    setSaving(true);
+    let created = 0;
+    let existing = 0;
+    try {
+      const entries: unknown = JSON.parse(batchText.trim());
+      if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a JSON array containing at least one phase.');
+      const seen = new Set<string>();
+      const projects = entries.map((entry, index) => {
+        try {
+          const parsed = parseImport(JSON.stringify(entry));
+          for (const [value, selected] of [[parsed.city, city.name], [parsed.state, city.state]]) {
+            if (value && value.trim().toLowerCase() !== selected!.trim().toLowerCase())
+              throw new Error('The location in the JSON differs from the selected city or state.');
+          }
+          const result = cleanPriceList({ ...parsed, citySlug: city.slug });
+          if (!result.project) throw new Error(result.errors.join(' '));
+          if (seen.has(result.project.slug)) throw new Error('Duplicate project name in this batch.');
+          seen.add(result.project.slug);
+          return result.project;
+        } catch (error) {
+          throw new Error('Entry ' + (index + 1) + ': ' + (error as Error).message);
+        }
+      });
+      for (const project of projects) {
+        setBatchMessage('Importing ' + project.projectName + '…');
+        const response = await fetch('/api/admin/price-lists', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ project, isPublished, activeFrom: activeFrom || null, activeUntil: activeUntil || null, pdfDesign: ownDesign }),
+        });
+        if (response.status === 409) { existing++; continue; }
+        if (!response.ok) {
+          const detail = await response.json().catch(() => ({}));
+          throw new Error(project.projectName + ': ' + (detail.error || response.statusText));
+        }
+        created++;
+      }
+      onSaved(city.name + ': ' + created + ' created, ' + existing + ' existing URLs skipped.');
+    } catch (error) {
+      setBatchMessage(created + ' created, ' + existing + ' skipped. ' + (error as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function copyPrompt() {
     try {
       await navigator.clipboard.writeText(extractionPrompt);
@@ -568,6 +622,31 @@ export default function PriceListEditor({
       <div className={styles.editorLayout}>
         <div className={styles.editorForm}>
 
+
+          {target.isNew && (
+            <details className={styles.section}>
+              <summary>Add in batch</summary>
+              <fieldset className={styles.sectionBody} disabled={saving}>
+                <label className={styles.field}>State
+                  <select value={batchState} onChange={e => { setBatchState(e.target.value); setBatchCity(''); }}>
+                    <option value="">Choose state</option>
+                    {Array.from(new Set(cities.map(c => c.state))).sort().map(s => <option key={s}>{s}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}>City
+                  <select disabled={!batchState} value={batchCity} onChange={e => setBatchCity(e.target.value)}>
+                    <option value="">Choose city</option>
+                    {cities.filter(c => c.state === batchState).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
+                  </select>
+                </label>
+                <label className={styles.field}>JSON array of phases
+                  <textarea disabled={!batchCity} rows={10} value={batchText} spellCheck={false} onChange={e => setBatchText(e.target.value)} />
+                </label>
+                <button type="button" className={styles.secondary} disabled={!batchCity || !batchText.trim()} onClick={createPhaseBatch}>Create phase price lists</button>
+                <p role="status">{batchMessage}</p>
+              </fieldset>
+            </details>
+          )}
           {target.isNew && (
             <details className={styles.section}>
               <summary>Add from JSON</summary>
