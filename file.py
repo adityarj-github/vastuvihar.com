@@ -1,77 +1,88 @@
-"""Run python3 price_back_warning.py in the project root."""
+"""Run python3 compact_price_states.py from the project root."""
 from pathlib import Path
-import tempfile, shutil
-p=Path('components/admin/PriceListEditor.tsx')
-if not p.is_file():raise SystemExit('Run from the project root containing components/admin.')
-s=p.read_text(encoding='utf8')
-if 'function guardPriceDraft(' in s:raise SystemExit('Already installed.')
-def replace(old,new):
-    global s
-    if s.count(old)!=1:raise SystemExit('Editor version differs near '+old[:55]+'. No changes made.')
-    s=s.replace(old,new)
-start=s.index("  // Refreshing or closing the tab with unsaved changes asks first.")
-end=s.index("  }, [dirty]);",start)+len("  }, [dirty]);")
-s=s[:start]+s[end:]
-anchor='export default function PriceListEditor('
-replace(anchor,"""const leavePriceMessage = 'You have unsaved changes. Go back without saving?';
-
-// The manager navigates via popstate. Handle a cancelled traversal before
-// its listener can unmount the editor. A native prompt covers page unloads.
-function guardPriceDraft() {
-  const editorHref = window.location.href;
-  const nav = (window as Window & { navigation?: { currentEntry?: { index: number } } }).navigation;
-  const editorIndex = nav?.currentEntry?.index;
-  let returning = false;
-  const back = (event: PopStateEvent) => {
-    if (returning && window.location.href === editorHref) {
-      returning = false;
-      event.stopImmediatePropagation();
-      return;
-    }
-    const dest = new URL(window.location.href);
-    const source = new URL(editorHref);
-    if (dest.pathname === source.pathname && ['tab','view','list','from'].every(
-      key => dest.searchParams.get(key) === source.searchParams.get(key)
-    )) return;
-    if (window.confirm(leavePriceMessage)) return;
-    event.stopImmediatePropagation();
-    // popstate runs after the address changes. Restore the original entry
-    // where supported, preserving both Back and Forward history.
-    const index = nav?.currentEntry?.index;
-    if (editorIndex !== undefined && index !== undefined && editorIndex >= 0 && index >= 0 && index !== editorIndex) {
-      returning = true;
-      window.history.go(editorIndex - index);
-    } else {
-      window.history.pushState(null, '', editorHref);
-    }
-  };
-  const unload = (event: BeforeUnloadEvent) => {
-    event.preventDefault();
-    event.returnValue = true;
-  };
-  window.addEventListener('popstate', back, true);
-  window.addEventListener('beforeunload', unload);
-  return () => {
-    window.removeEventListener('popstate', back, true);
-    window.removeEventListener('beforeunload', unload);
-  };
+import re, shutil, tempfile
+root = Path('app/price-list')
+view = root / 'PriceListView.tsx'
+css = root / 'price-list.module.css'
+if not view.is_file() or not css.is_file():
+    raise SystemExit('Run this script from the project root containing app/price-list.')
+v = view.read_text(encoding='utf-8')
+c = css.read_text(encoding='utf-8')
+pill = r'(?m)^[ \t]*<span\s+className=\{styles\.kicker\}>\s*Region\s*</span>\s*\n'
+if '/* Compact state headings */' in c and not re.search(pill,v):
+    raise SystemExit('Already installed.')
+v,count = re.subn(pill,'',v)
+if count != 1:
+    raise SystemExit('Expected one Region pill. No files changed.')
+def edit(old,new):
+    global c
+    if c.count(old)!=1:
+        raise SystemExit('Unexpected CSS near '+old[:35]+'. No files changed.')
+    c=c.replace(old,new)
+edit('.projects {\n    padding: 60px 0 90px;', '.projects {\n    padding: 0;')
+edit('''.sectionHead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 30px;
+    padding-bottom: 24px;
+    margin-bottom: 40px;
+}''','''/* Compact state headings */
+.sectionHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 30px;
+    padding: 14px 0;
+    margin: 0;
 }
 
-"""+anchor)
-a="  const [batchText, setBatchText] = useState('');"
-replace(a,a+"""
-  const hasDraft = dirty || Boolean(jsonText.trim() || batchText.trim()) || isPublished !== target.isPublished;
-  useEffect(() => {
-    if (hasDraft) return guardPriceDraft();
-  }, [hasDraft]);
-""")
-replace("    if (dirty && !confirm('Discard your unsaved changes?')) return;","    if (hasDraft && !window.confirm(leavePriceMessage)) return;")
-replace("{dirty ? 'Unsaved changes' : 'No unsaved changes'}","{hasDraft ? 'Unsaved changes' : 'No unsaved changes'}")
-replace('className={styles.secondary} onClick={cancel}>','className={styles.secondary} onClick={cancel} disabled={saving}>')
-backup=Path(tempfile.mkdtemp(prefix='price-navigation-backup-',dir=Path.cwd().parent))/p.name
-shutil.copy2(p,backup)
-try:p.write_text(s,encoding='utf8')
+.sectionHead h2 {
+    margin: 0;
+}''')
+edit('''/* Closed state section spacing */
+
+.projectsClosed {
+    padding-bottom: 30px;
+}
+
+.projectsClosed .sectionHead {
+    margin-bottom: 0;
+}
+
+.projectsOpen .sectionHead {
+    margin-bottom: 40px;
+}''','''.projectsClosed {
+    padding: 0;
+}
+
+.projectsOpen .accordionContent {
+    padding: 4px 0 20px;
+}''')
+edit('''    .projects {
+        padding: 40px 0 60px;
+    }
+
+    .projectsClosed {
+        padding-bottom: 24px;
+    }
+
+    .sectionHead {
+        gap: 12px;
+    }''','''    .sectionHead {
+        padding: 10px 0;
+        gap: 12px;
+    }
+
+    .projectsOpen .accordionContent {
+        padding: 2px 0 16px;
+    }''')
+backup=Path(tempfile.mkdtemp(prefix='price-states-backup-',dir=Path.cwd().parent))
+for p in (view,css):shutil.copy2(p,backup/p.name)
+try:
+    view.write_text(v,encoding='utf-8')
+    css.write_text(c,encoding='utf-8')
 except BaseException:
-    shutil.copy2(backup,p)
+    for p in (view,css):shutil.copy2(backup/p.name,p)
     raise
-print('Installed. Restart Next.js. Backup:',backup)
+print('Updated public price list. Backup:',backup)

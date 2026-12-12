@@ -158,7 +158,7 @@
 }
 
 .projects {
-    padding: 60px 0 90px;
+    padding: 0;
     border-top: 1px solid #eee;
 }
 
@@ -166,13 +166,18 @@
     border-top: none;
 }
 
+/* Compact state headings */
 .sectionHead {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
     gap: 30px;
-    padding-bottom: 24px;
-    margin-bottom: 40px;
+    padding: 14px 0;
+    margin: 0;
+}
+
+.sectionHead h2 {
+    margin: 0;
 }
 
 .count {
@@ -264,18 +269,12 @@
     display: none !important;
 }
 
-/* Closed state section spacing */
-
 .projectsClosed {
-    padding-bottom: 30px;
+    padding: 0;
 }
 
-.projectsClosed .sectionHead {
-    margin-bottom: 0;
-}
-
-.projectsOpen .sectionHead {
-    margin-bottom: 40px;
+.projectsOpen .accordionContent {
+    padding: 4px 0 20px;
 }
 
 /* =========================================
@@ -569,16 +568,13 @@
         padding-right: 18px;
     }
 
-    .projects {
-        padding: 40px 0 60px;
-    }
-
-    .projectsClosed {
-        padding-bottom: 24px;
-    }
-
     .sectionHead {
+        padding: 10px 0;
         gap: 12px;
+    }
+
+    .projectsOpen .accordionContent {
+        padding: 2px 0 16px;
     }
 
     .accordionRight {

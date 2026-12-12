@@ -324,10 +324,6 @@ export default function PriceListView({ groups }: { groups: StateGroup[] }) {
                       aria-controls={accordionId}
                     >
                       <div className={styles.accordionTitle}>
-                        <span className={styles.kicker}>
-                          Region
-                        </span>
-
                         <h2>{group.state}</h2>
                       </div>
 
