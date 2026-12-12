@@ -98,7 +98,7 @@ function toProject(f: Form): PriceListProject {
 
 
 // The prompt and validator use the same field template.
-const importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', landArea: '', deluxePrice: '', luxuryPrice: '' };
+const importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', landArea: '', deluxePrice: '', luxuryPrice: '', prices: [{ name: '', value: '' }] };
 const importSpec = { particular: '', deluxe: '', luxury: '' };
 const importShape = {
   projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',
@@ -115,7 +115,9 @@ const extractionPrompt = [
   'Use the field template below. Repeated objects illustrate row structure. Use [] for absent sections.',
   'Preserve row order, language, dates, currency, Indian digit grouping and units. Keep all values as strings.',
   'Use empty strings for missing or unreadable text. Never invent prices, contact details or dates.',
-  'Use deluxePrice for a single price and deluxe for a single specification grade. Keep luxury separate.',
+  'Use deluxePrice for Deluxe or a single unlabeled unit price and luxuryPrice for Luxury. Use deluxe for a single specification grade.',
+  'For every other named price or charge on a bungalow, flat, additional flat table unit or shop, use prices in that row. Preserve each printed column name exactly. Example: "prices":[{"name":"Economy","value":"28,00,000"},{"name":"OOC Charge","value":"50,000"}].',
+  'Use [] if there are no additional prices. Omit blank cells. Do not repeat a field name in a row or copy a charge into the base price. Keep percentages and rates as printed.',
   'Place additional named flat tables in flatTables. Keep each schedule and its steps together.',
   'Keep legal notes verbatim, without list numbering. Omit decorative headings and signatures.',
   JSON.stringify(importShape, null, 2),
@@ -137,7 +139,7 @@ function checkImport(value: unknown, template: unknown, path: string): void {
     if (!Object.prototype.hasOwnProperty.call(fields, key)) throw new Error('Unknown field: ' + path + '.' + key);
     checkImport(item, fields[key], path + '.' + key);
   }
-  for (const key of ['name', 'particular', 'steps', 'title', 'units']) {
+  for (const key of ['name', 'value', 'particular', 'steps', 'title', 'units']) {
     if (key in fields && !(key in value)) throw new Error(path + '.' + key + ' is missing.');
   }
 }
@@ -149,6 +151,46 @@ function parseImport(raw: string): PriceListProject {
   return { projectName: '', effectiveDate: '', officeAddress: '', siteAddress: '', contactPhones: '',
     notes: [], paymentSchedules: [], ...data, slug: slugify(data.projectName || '') };
 }
+
+function recoverPrices(form: Form) {
+  const units = [...form.bungalows, ...form.flats, ...form.shops, ...form.flatTables.flatMap(t => t.units)];
+  const proposals: { note: string; row: PriceListUnit; name: string; value: string }[] = [];
+  const key = (s: string) => s.toLowerCase().replace(/[.\s]/g, '');
+  for (const note of form.notes) {
+    const match = /^(Economy price|O\.?O\.?[EC]\.? charge)\s+[–-]\s+(.+):\s*₹\s*([\d,]+)\.?$/i.exec(note.trim());
+    if (!match) continue;
+    const rows = units.filter(u => u.name.trim() === match[2].trim());
+    if (rows.length !== 1) continue;
+    const name = /^economy/i.test(match[1]) ? 'Economy' : /c/i.test(match[1].split(' ')[0]) ? 'OOC Charge' : 'O.O.E. Charge';
+    proposals.push({note, row: rows[0], name, value: match[3]});
+  }
+  const special = 'Economy prices in lakh INR – Yamuna 60, Kaveri 45, Jayanti 42, Simplex 35.';
+  if (form.projectName === 'Bhagalpur Project 4 Tentative' && form.notes.includes(special)) {
+    const values = [['Yamuna 5 BHK','60,00,000'],['Kaveri 4 BHK','45,00,000'],['Jayanti 3 BHK','42,00,000'],['Simplex 2 BHK','35,00,000']];
+    for (const [label,value] of values) {
+      const rows = form.bungalows.filter(u => u.name === label);
+      if (rows.length === 1) proposals.push({note:special,row:rows[0],name:'Economy',value});
+    }
+  }
+  const safe = proposals.filter(p =>
+    !p.row.prices?.some(f => key(f.name) === key(p.name)) &&
+    proposals.filter(q => q.row === p.row && key(q.name) === key(p.name)).length === 1
+  );
+  const accepted = safe.filter(p => p.note !== special || safe.filter(q => q.note === special).length === 4);
+  const apply = (row: PriceListUnit) => {
+    const add = accepted.filter(p => p.row === row).map(({name,value}) => ({name,value}));
+    return add.length ? {...row,prices:[...(row.prices || []),...add]} : row;
+  };
+  return {
+    changes: accepted.map(p => p.row.name + ' — ' + p.name + ' ₹' + p.value),
+    patch: {
+      bungalows: form.bungalows.map(apply), flats: form.flats.map(apply), shops: form.shops.map(apply),
+      flatTables: form.flatTables.map(t => ({...t,units:t.units.map(apply)})),
+      notes: form.notes.filter(n => !accepted.some(p => p.note === n)),
+    },
+  };
+}
+
 function move<T>(items: T[], index: number, by: number) {
   const next = [...items];
   const [item] = next.splice(index, 1);
@@ -259,6 +301,12 @@ function RowsEditor<T extends Record<string, unknown>>({
                   </td>
                   {columns.map((col) => (
                     <td key={col.key}>
+                      {col.key === 'prices' ? (
+                        <NamedPrices
+                          fields={(row[col.key] as PriceListUnit['prices']) || []}
+                          onChange={prices => onChange(rows.map((item, i) => i === index ? { ...item, prices } : item))}
+                        />
+                      ) : (
                       <input
                         className={`${styles.cellInput} ${col.wide ? styles.wideCell : ''}`}
                         aria-label={`${col.label}, row ${index + 1}`}
@@ -271,6 +319,7 @@ function RowsEditor<T extends Record<string, unknown>>({
                           onChange(next);
                         }}
                       />
+                      )}
                     </td>
                   ))}
                   <td>
@@ -294,6 +343,33 @@ function RowsEditor<T extends Record<string, unknown>>({
   );
 }
 
+function NamedPrices({ fields, onChange }: {
+  fields: NonNullable<PriceListUnit['prices']>;
+  onChange: (next: NonNullable<PriceListUnit['prices']>) => void;
+}) {
+  return (
+    <div style={{ display: 'grid', gap: 6, justifyItems: 'start' }}>
+      {fields.map((field, i) => (
+        <div key={i} style={{ display: 'flex', gap: 6 }}>
+          {(['name', 'value'] as const).map(key => (
+            <input key={key} className={styles.cellInput} style={{ minWidth: 130 }}
+              aria-label={'Price ' + key + ' ' + (i + 1)}
+              placeholder={key === 'name' ? 'OOC Charge' : '50,000'}
+              value={field[key]}
+              onChange={e => onChange(fields.map((item, j) =>
+                i === j ? { ...item, [key]: e.target.value } : item))}
+            />
+          ))}
+          <button type="button" className={styles.iconButton} aria-label={'Remove price ' + (i + 1)}
+            onClick={() => onChange(fields.filter((_, j) => i !== j))}>×</button>
+        </div>
+      ))}
+      <button type="button" className={styles.small}
+        onClick={() => onChange([...fields, { name: '', value: '' }])}>+ Add price</button>
+    </div>
+  );
+}
+
 const UNIT_COLUMNS: Column<PriceListUnit>[] = [
   { key: 'name', label: 'Name', wide: true, placeholder: 'Kaveri 4 BHK' },
   { key: 'model', label: 'Model' },
@@ -302,6 +378,7 @@ const UNIT_COLUMNS: Column<PriceListUnit>[] = [
   { key: 'landArea', label: 'Land (sq.ft.)' },
   { key: 'deluxePrice', label: 'Deluxe / price', placeholder: '56,50,000' },
   { key: 'luxuryPrice', label: 'Luxury price' },
+  { key: 'prices', label: 'Named prices & charges' },
 ];
 
 const SPEC_COLUMNS: Column<PriceListSpec>[] = [
@@ -820,8 +897,16 @@ export default function PriceListEditor({
           <details className={styles.section} open>
             <summary>Units &amp; prices</summary>
             <div className={styles.sectionBody}>
+              <button type="button" className={styles.small} onClick={() => {
+                const { changes, patch } = recoverPrices(form);
+                if (!changes.length) {
+                  window.alert('No unambiguous price notes to move. Existing values are protected. Use + Add price for missing fields.');
+                  return;
+                }
+                if (window.confirm('Move these values from notes to columns? Review the draft before saving.\n\n' + changes.join('\n'))) update(patch);
+              }}>Recover prices from notes</button>
               <p className={styles.hint}>
-                Columns left empty in every row are hidden. Prices are written as shown (for example 56,50,000). The first table with rows is the
+                Use + Add price for Economy, OOC Charge or any other heading. Matching names share a column within each table. Empty columns are hidden. Prices are written as shown (for example 56,50,000). The first table with rows is the
                 big headline table in the PDF.
               </p>
               <p className={styles.subheading}>Bungalows</p>

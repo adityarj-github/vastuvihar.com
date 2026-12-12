@@ -220,6 +220,7 @@
 }
 
 .unitCard .tableShell {
+    overflow-x: auto;
     flex: 1;
 }
 
@@ -497,6 +498,7 @@
     }
 
     .unitCard .tableShell {
+    overflow-x: auto;
         flex: none;
     }
 
@@ -688,3 +690,4 @@
 .headPrice {
     color: black !important;
 }
+.unitCard .table :is(th, td) { min-width: 6.5rem; }

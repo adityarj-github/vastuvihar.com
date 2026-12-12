@@ -11,6 +11,7 @@ export type PriceListUnit = {
   landArea?: string;
   deluxePrice?: string;
   luxuryPrice?: string;
+  prices?: NamedPrice[];
 };
 
 export type PriceListSpec = { particular: string; deluxe?: string; luxury?: string };
@@ -311,7 +312,7 @@ function cleanLayout(value: unknown): PriceListLayout | undefined {
 }
 
 /** Flat tables with a valid, unique id each; rows cleaned, empty tables dropped. */
-function cleanFlatTables(value: unknown): PriceListFlatTable[] {
+function cleanFlatTables(value: unknown, errors: string[]): PriceListFlatTable[] {
   const used = new Set<string>();
   return list(value)
     .filter(isObject)
@@ -320,7 +321,7 @@ function cleanFlatTables(value: unknown): PriceListFlatTable[] {
       let id = typeof table.id === 'string' && FLAT_TABLE_ID.test(table.id) ? table.id : `t${index + 1}`;
       while (used.has(id)) id = newFlatTableId();
       used.add(id);
-      return { id, title: cleanText(table.title, SHORT), units: units(table.units).map((u) => compact(u)) };
+      return { id, title: cleanText(table.title, SHORT), units: units(table.units, errors).map((u) => compact(u)) };
     })
     .filter((table) => table.units.length);
 }
@@ -567,7 +568,57 @@ function optional(value: unknown, max = SHORT) {
   return text || undefined;
 }
 
-function units(value: unknown): PriceListUnit[] {
+export type NamedPrice = { name: string; value: string };
+
+function priceKey(name: string) {
+  return name.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+/** One ordered set of headers per table, with sparse cells. */
+export function namedPriceColumns(items: PriceListUnit[]) {
+  const labels = new Map<string, string>();
+  for (const unit of items) {
+    for (const field of unit.prices || []) {
+      const key = priceKey(field.name);
+      if (key && field.value.trim() && !labels.has(key)) labels.set(key, field.name.trim());
+    }
+  }
+  return Array.from(labels, ([key, label]) => ({
+    label,
+    get: (unit: PriceListUnit) => unit.prices?.find(field => priceKey(field.name) === key)?.value,
+  }));
+}
+
+function cleanNamedPrices(raw: unknown, errors: string[], unit: string): NamedPrice[] | undefined {
+  if (raw === undefined) return;
+  if (!Array.isArray(raw) || raw.length > MAX_ROWS) {
+    errors.push(unit + ': prices must be an array of up to ' + MAX_ROWS + ' fields.');
+    return;
+  }
+  const prices: NamedPrice[] = [];
+  const seen = new Set<string>();
+  for (const field of raw) {
+    if (!isObject(field) || typeof field.name !== 'string' || typeof field.value !== 'string' ||
+        field.name.length > SHORT || field.value.length > SHORT) {
+      errors.push(unit + ': each price needs a text name and value up to ' + SHORT + ' characters.');
+      continue;
+    }
+    const name = cleanText(field.name, SHORT);
+    const value = cleanText(field.value, SHORT);
+    if (!name && !value) continue;
+    if (!name || !value) {
+      errors.push(unit + ': enter both a price name and a value.');
+      continue;
+    }
+    const key = priceKey(name);
+    if (seen.has(key)) errors.push(unit + ': duplicate price name "' + name + '".');
+    seen.add(key);
+    prices.push({ name, value });
+  }
+  return prices.length ? prices : undefined;
+}
+
+function units(value: unknown, errors: string[]): PriceListUnit[] {
   return list(value)
     .filter(isObject)
     .map((u) => ({
@@ -578,6 +629,7 @@ function units(value: unknown): PriceListUnit[] {
       landArea: optional(u.landArea),
       deluxePrice: optional(u.deluxePrice),
       luxuryPrice: optional(u.luxuryPrice),
+      prices: cleanNamedPrices(u.prices, errors, cleanText(u.name, SHORT) || 'Unnamed unit'),
     }))
     .filter((u) => u.name);
 }
@@ -628,10 +680,10 @@ export function cleanPriceList(input: unknown): { project?: PriceListProject; er
     email: optional(input.email),
     bookingStatus: optional(input.bookingStatus),
     footerMessage: optional(input.footerMessage),
-    bungalows: units(input.bungalows),
-    flats: units(input.flats),
-    flatTables: cleanFlatTables(input.flatTables),
-    shops: units(input.shops),
+    bungalows: units(input.bungalows, errors),
+    flats: units(input.flats, errors),
+    flatTables: cleanFlatTables(input.flatTables, errors),
+    shops: units(input.shops, errors),
     parking: list(input.parking)
       .filter(isObject)
       .map((p) => compact({ name: cleanText(p.name, SHORT), size: optional(p.size), price: optional(p.price) }))

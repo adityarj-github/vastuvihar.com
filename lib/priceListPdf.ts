@@ -21,6 +21,7 @@ import {
   type PdfTemplate,
   type PriceListProject,
   type PriceListSpec,
+  namedPriceColumns,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
 
@@ -119,6 +120,7 @@ function unitColumns(title: string, items: Unit[], t: PdfTemplate) {
   const L = t.labels;
   const has = (key: keyof Unit) => items.some((item) => item[key]);
   const hasLuxury = has('luxuryPrice');
+  const extra = namedPriceColumns(items);
   const sub = L.areaUnit || undefined;
   const cols: Array<Col & { get: (u: Unit) => string | undefined }> = [
     { label: title, weight: 1.75, left: true, get: (u) => u.name },
@@ -127,8 +129,9 @@ function unitColumns(title: string, items: Unit[], t: PdfTemplate) {
   if (has('carpetArea')) cols.push({ label: L.carpetAreaColumn, sub, weight: 1, get: (u) => u.carpetArea });
   if (has('builtUpArea')) cols.push({ label: L.builtUpAreaColumn, sub, weight: 0.9, get: (u) => u.builtUpArea });
   if (has('landArea')) cols.push({ label: L.landAreaColumn, sub, weight: 1, get: (u) => u.landArea });
-  if (has('deluxePrice')) cols.push({ label: hasLuxury ? L.deluxeColumn : L.priceColumn, weight: 1.15, get: (u) => u.deluxePrice });
+  if (has('deluxePrice')) cols.push({ label: hasLuxury || extra.length ? L.deluxeColumn : L.priceColumn, weight: 1.15, get: (u) => u.deluxePrice });
   if (hasLuxury) cols.push({ label: L.luxuryColumn, weight: 1.15, get: (u) => u.luxuryPrice });
+  for (const field of extra) cols.push({ ...field, weight: 1.15 });
 
   return {
     cols,

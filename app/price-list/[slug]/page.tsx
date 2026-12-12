@@ -5,7 +5,7 @@ import { BreadcrumbJsonLd } from '@/components/JsonLd';
 import styles from './price-list-detail.module.css';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPublicPriceList } from '@/lib/priceLists';
-import type { PriceListProject } from '@/lib/priceListTypes';
+import { namedPriceColumns, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';
 import DownloadPriceListButton from './DownloadPriceListButton';
 
 // Lists are edited in the admin panel, so each request reads the current version.
@@ -37,7 +37,7 @@ export function generateMetadata({ params }: PageProps) {
 
     return createPageMetadata({
       title: from ? `${project.projectName} Price List: From ${from}` : `${project.projectName} Price List`,
-      description: `${project.projectName} prices valid ${project.effectiveDate}${from ? `, from ${from}` : ''}. See unit areas, deluxe and luxury prices, the payment schedule and specifications.`,
+      description: `${project.projectName} prices valid ${project.effectiveDate}${from ? `, from ${from}` : ''}. See unit areas, prices and charges, the payment schedule and specifications.`,
       path: `/price-list/${slug}/`,
     });
   });
@@ -45,7 +45,7 @@ export function generateMetadata({ params }: PageProps) {
 
 function formatPrice(value?: string) {
   if (!value) return '—';
-  if (value.includes('/Sq.')) return value;
+  if (!/^[0-9][0-9,.]*$/.test(value.trim())) return value;
   return `₹${value}`;
 }
 
@@ -54,15 +54,7 @@ function DataTable({
   items,
 }: {
   title: string;
-  items: Array<{
-    name: string;
-    carpetArea?: string;
-    builtUpArea?: string;
-    landArea?: string;
-    deluxePrice?: string;
-    luxuryPrice?: string;
-    model?: string;
-  }>;
+  items: PriceListUnit[];
 }) {
   if (!items?.length) return null;
 
@@ -70,6 +62,7 @@ function DataTable({
   const hasCarpet = items.some((item) => item.carpetArea);
   const hasBuiltUp = items.some((item) => item.builtUpArea);
   const hasLand = items.some((item) => item.landArea);
+  const extra = namedPriceColumns(items);
   const hasDeluxe = items.some((item) => item.deluxePrice);
   const hasLuxury = items.some((item) => item.luxuryPrice);
 
@@ -89,8 +82,9 @@ function DataTable({
               {hasCarpet && <th scope="col">Carpet Area</th>}
               {hasBuiltUp && <th scope="col">Built-up Area</th>}
               {hasLand && <th scope="col">Land Area</th>}
-              {hasDeluxe && <th scope="col">{hasLuxury ? 'Deluxe Price' : 'Price'}</th>}
+              {hasDeluxe && <th scope="col">{hasLuxury || extra.length ? 'Deluxe Price' : 'Price'}</th>}
               {hasLuxury && <th scope="col">Luxury Price</th>}
+              {extra.map(field => <th scope="col" key={field.label}>{field.label}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -133,6 +127,9 @@ function DataTable({
                 )}
                 {hasDeluxe && <td className={styles.priceCell}>{formatPrice(item.deluxePrice)}</td>}
                 {hasLuxury && <td className={styles.priceCell}>{formatPrice(item.luxuryPrice)}</td>}
+                {extra.map(field => (
+                  <td className={styles.priceCell} key={field.label}>{formatPrice(field.get(item))}</td>
+                ))}
               </tr>
             ))}
           </tbody>
