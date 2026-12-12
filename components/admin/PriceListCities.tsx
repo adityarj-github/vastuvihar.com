@@ -55,18 +55,6 @@ export default function PriceListCities({ onBack }: { onBack: () => void }) {
   const path = (slug: string) => `/api/admin/price-list-cities/${encodeURIComponent(slug)}`;
   const saveOrder = (order: string[], done: string) => act(() => api('/api/admin/price-list-cities', 'PATCH', { order }), done);
 
-  function moveCity(city: City, by: number) {
-    const inState = cities.filter((c) => c.state === city.state);
-    const index = inState.indexOf(city);
-    const target = inState[index + by];
-    if (!target) return;
-    const order = cities.map((c) => c.slug);
-    const a = order.indexOf(city.slug);
-    const b = order.indexOf(target.slug);
-    [order[a], order[b]] = [order[b], order[a]];
-    saveOrder(order, 'Order saved.');
-  }
-
   function moveState(state: string, by: number) {
     const list = [...states];
     const index = list.indexOf(state);
@@ -106,7 +94,7 @@ export default function PriceListCities({ onBack }: { onBack: () => void }) {
         </button>
       </div>
       <p className={styles.hint}>
-        These are the cities on the public price list page, in this order. A city with no active price list shows &quot;Contact us for prices&quot;. Switch a
+        Cities are automatically sorted A–Z within each state on the public price list page. A city with no active price list shows &quot;Contact us for prices&quot;. Switch a
         city off to hide it from the page without deleting it.
       </p>
 
@@ -166,7 +154,8 @@ export default function PriceListCities({ onBack }: { onBack: () => void }) {
       {!data && !error ? <p className={styles.hint}>Loading…</p> : null}
 
       {states.map((state, stateIndex) => {
-        const inState = cities.filter((c) => c.state === state);
+        // Price list cities A–Z within each state.
+        const inState = cities.filter((c) => c.state === state).sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'en-IN', { sensitivity: 'base', numeric: true }));
         const shownCities = inState.filter(visible);
         if (!shownCities.length) return null;
         return (
@@ -229,7 +218,7 @@ export default function PriceListCities({ onBack }: { onBack: () => void }) {
               <table className={styles.table}>
                 <thead>
                   <tr>
-                    <th>Order</th>
+                    <th>A–Z</th>
                     <th>City</th>
                     <th>Price lists</th>
                     <th>Shown</th>
@@ -245,20 +234,7 @@ export default function PriceListCities({ onBack }: { onBack: () => void }) {
                       <Fragment key={city.slug}>
                       <tr className={city.isActive ? '' : styles.rowDeleted}>
                         <td>
-                          <span className={styles.order}>
-                            <button type="button" className={styles.iconButton} disabled={busy || index === 0 || Boolean(q)} onClick={() => moveCity(city, -1)} aria-label={`Move ${city.name} up`}>
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              className={styles.iconButton}
-                              disabled={busy || index === inState.length - 1 || Boolean(q)}
-                              onClick={() => moveCity(city, 1)}
-                              aria-label={`Move ${city.name} down`}
-                            >
-                              ↓
-                            </button>
-                          </span>
+                          {index + 1}
                         </td>
                         <td>
                           {isEditing ? (

@@ -16,7 +16,8 @@ export const metadata = createPageMetadata({
 
 export default async function PriceListPage() {
   const [cities, entries] = await Promise.all([getCities(), getAllPriceLists()]);
-  const shown = cities.filter((city) => city.isActive);
+  // Price list cities A–Z within each state.
+  const shown = cities.filter((city) => city.isActive).sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'en-IN', { sensitivity: 'base', numeric: true }));
   // Entries are already in the admin's display order, so phases keep that order.
   const active = entries.filter((entry) => entry.status === 'active' && entry.citySlug);
 

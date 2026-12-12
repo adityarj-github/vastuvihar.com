@@ -286,7 +286,13 @@ export default function PriceListsManager() {
   const [bulkEditing, setBulkEditing] = useState(false);
 
   const lists = useMemo(() => data?.lists || [], [data]);
-  const cities = useMemo(() => data?.cities || [], [data]);
+  // Price list cities A–Z within each state, including the editor dropdowns.
+  const cities = useMemo(() => {
+    const rows = data?.cities || [];
+    return statesInOrder(rows).flatMap(state =>
+      rows.filter(city => city.state === state).sort((a, b) => a.name.trim().localeCompare(b.name.trim(), 'en-IN', { sensitivity: 'base', numeric: true }))
+    );
+  }, [data]);
   const template = data?.template || DEFAULT_PDF_TEMPLATE;
   const notDeleted = useMemo(() => lists.filter((entry) => !entry.isDeleted), [lists]);
   const cityBySlug = useMemo(() => new Map(cities.map((city) => [city.slug, city])), [cities]);
