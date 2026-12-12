@@ -662,7 +662,7 @@ function cleanUnitFields(raw: unknown, errors: string[], unit: string): NamedPri
   return fields.length ? fields : undefined;
 }
 
-function units(value: unknown, errors: string[]): PriceListUnit[] {
+function units(value: unknown, errors: string[], shop = false): PriceListUnit[] {
   return list(value)
     .filter(isObject)
     .map((u) => ({
@@ -677,7 +677,7 @@ function units(value: unknown, errors: string[]): PriceListUnit[] {
       luxuryPrice: optional(u.luxuryPrice),
       prices: cleanNamedPrices(u.prices, errors, cleanText(u.name, SHORT) || 'Unnamed unit'),
     }))
-    .map(unitAreas)
+    .map(shop ? unitAreas : homeUnit)
     .filter((u) => u.name);
 }
 
@@ -730,7 +730,7 @@ export function cleanPriceList(input: unknown): { project?: PriceListProject; er
     flatPriceHeading: cleanFlatHeading(input.flatPriceHeading, errors),
     flats: units(input.flats, errors),
     flatTables: cleanFlatTables(input.flatTables, errors),
-    shops: units(input.shops, errors),
+    shops: units(input.shops, errors, true),
     parking: list(input.parking)
       .filter(isObject)
       .map((p) => compact({ name: cleanText(p.name, SHORT), size: optional(p.size), price: optional(p.price) }))
@@ -1131,4 +1131,37 @@ export function detailColumns(rows: PriceListUnit[]) {
   return Array.from(labels, ([key,label]) => ({
     label, get: (u: PriceListUnit) => visibleValue(u.fields?.find(f => priceKey(f.name) === key)?.value),
   }));
+}
+
+
+/** Consolidate residential descriptions. Keep shop measurements separate. */
+export function homeUnit(raw: PriceListUnit): PriceListUnit {
+  const row = unitAreas(raw);
+  let name = row.name.trim();
+  if (!name) return row;
+  const key = (text: string) => ' ' + text.toLowerCase()
+    .replace(/\b(\d+)\s*[- ]?\s*b\.?\s*h\.?\s*k\b/g, '$1bhk')
+    .replace(/\bg\s*[-+]?\s*(\d+)\b/g, 'g$1')
+    .replace(/\b(?:bungalows?|bunglows?|bung)\b/g, 'bungalow')
+    .replace(/\bflats\b/g, 'flat')
+    .replace(/[\s.,:()\/-]+/g, ' ').trim() + ' ';
+  const add = (value: string) => {
+    if (!value.trim() || key(name).includes(key(value))) return;
+    const pieces = value.split(/(\b\d+\s*[- ]?\s*b\.?\s*h\.?\s*k\b|\bg\s*[-+]?\s*\d+\b|\b(?:flats?|bungalows?|bunglows?|bung)\b)/gi);
+    for (let piece of pieces) {
+      piece = piece.replace(/^[\s,()/:-]+|[\s,()/:-]+$/g, '').trim();
+      if (piece && key(piece).trim() && !key(name).includes(key(piece))) name += ' ' + piece;
+    }
+  };
+  if (row.model) add(row.model);
+  const fields = row.fields?.filter(field => {
+    const label = field.name.toLowerCase().replace(/[\s.]/g, '');
+    let value = field.value.trim();
+    if (label === 'bhk' && /^\d+$/.test(value)) value += ' BHK';
+    if (!['bhk','model','propertytype','unittype','configuration','buildingtype','floortype','structure','floors','floor'].includes(label)) return true;
+    if (!/(\b\d+\s*[- ]?\s*bhk\b|\bg\s*[-+]?\s*\d+\b|\b(?:flats?|bungalows?|bunglows?)\b)/i.test(value)) return true;
+    add(value);
+    return false;
+  });
+  return {...row, name, model: undefined, fields: fields?.length ? fields : undefined};
 }

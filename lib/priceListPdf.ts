@@ -21,7 +21,7 @@ import {
   type PdfTemplate,
   type PriceListProject,
   type PriceListSpec,
-  unitAreas, detailColumns, orderedPriceColumns, shopModelHeading,
+  homeUnit, unitAreas, detailColumns, orderedPriceColumns, shopModelHeading,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
 
@@ -128,7 +128,7 @@ function pdfMeasurement(value: string) {
 
 function unitColumns(title: string, items: Unit[], t: PdfTemplate, shop = false, priceHeading?: string) {
   const L = t.labels;
-  items = items.map(unitAreas);
+  items = items.map(shop ? unitAreas : homeUnit);
   const has = (key: keyof Unit) => items.some((item) => item[key]);
   const sub = L.areaUnit || undefined;
   const cols: Array<Col & { get: (u: Unit) => string | undefined }> = [
@@ -172,7 +172,7 @@ function drawUnitTable(doc: jsPDF, c: Palette, x: number, y: number, w: number, 
   setFont(doc, st.bodySize, 'bold');
   const wrapped = rows.map(row => row.map((value, i) => {
     const clean = pdfMeasurement(value).replace(/[\r\n]+/g, ' ').trim() || '-';
-    return shop && doc.getTextWidth(clean) > room(i)
+    return (shop || i === 0) && doc.getTextWidth(clean) > room(i)
       ? doc.splitTextToSize(clean, room(i)) as string[] : [clean];
   }));
   const edges = [bodyTop];

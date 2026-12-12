@@ -22,7 +22,7 @@ import {
   type PriceListParking,
   type PriceListProject,
   type PriceListSpec,
-  unitAreas,
+  homeUnit, unitAreas,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
 import DesignPanel from './DesignPanel';
@@ -66,9 +66,9 @@ function toForm(p: PriceListProject, cities: PriceListCity[]): Form {
   return {
     ...rest,
     citySlug: resolveCitySlug(p, cities) ?? undefined,
-    bungalows: (p.bungalows || []).map(unitAreas),
-    flats: (p.flats || []).map(unitAreas),
-    flatTables: (p.flatTables || []).map((table) => ({ id: table.id || newFlatTableId(), title: table.title, priceHeading: table.priceHeading, units: (table.units || []).map(unitAreas) })),
+    bungalows: (p.bungalows || []).map(homeUnit),
+    flats: (p.flats || []).map(homeUnit),
+    flatTables: (p.flatTables || []).map((table) => ({ id: table.id || newFlatTableId(), title: table.title, priceHeading: table.priceHeading, units: (table.units || []).map(homeUnit) })),
     shops: (p.shops || []).map(unitAreas),
     parking: (p.parking || []).map((item) => ({ ...item, price: item.price == null ? undefined : String(item.price) })),
     paymentSchedules: (p.paymentSchedules || []).map((s) => ({ title: s.title, steps: s.steps.map(stripNumber) })),
@@ -134,6 +134,11 @@ const extractionPrompt = [
   "PHASE",
   "Use the printed phase or project identifier for both projectName and phaseLabel. For \"Vastu Vihar Samastipur Phase 2 Extension 4\" use \"Phase 2 Extension 4\". Preserve extension numbers, blocks and distinguishing list types. Never use the company, city or state as the project name. If there is no phase, use a distinct printed list title. If none is visible, leave the name blank for manual review.",
   "",
+  "RESIDENTIAL UNIT NAMES",
+  "For every bungalow, flat and additional flat table, put the full description in name. Include the model name, BHK count, Flat or Bungalow, G+1, G+2 or other configuration, floor and variant when printed in the row or its applicable table heading. Preserve floor and configuration separately. Do not infer missing details.",
+  "Include each detail once. Treat 2BHK and 2 BHK, G1 and G+1, G2 and G+2, and Bunglow and Bungalow as equivalent for duplicate checks. If the name already includes the detail, do not append it again.",
+  "Examples of name values are \"Ganga 2 BHK Flat 1st Floor\" and \"Jayanti 3 BHK Bungalow G+1\". Never put these parts in model, fields, prices or separate BHK/type keys. Reserve model for shop dimensions. Keep projectName and phaseLabel as the phase identifier.",
+  "",
   "UNITS AND AREAS",
   "Keep the original row order, model names, BHK, floors and variants. Put the first flat table in flats and subsequent tables in flatTables with the printed title and units. Keep shops and parking separate. Use the following mappings for every unit.",
   "Carpet area → carpetArea",
@@ -147,7 +152,7 @@ const extractionPrompt = [
   "PRICES",
   "Read by column heading, even when the order differs between sheets. Display order is Economy, Deluxe, Luxury, O.O.E., then other charges. Use deluxePrice for Deluxe or a single generic Unit Cost or Price. Use luxuryPrice only for Luxury. For Economy, O.O.E., OOC, development charges and other named amounts use prices on the corresponding row. Keep O.O.E. and OOC distinct. Preserve exact printed labels, Indian digit grouping, percentages and per-area rates. Do not add charges into the unit price, duplicate them in notes or repeat a field name within a row. Omit empty named entries.",
   "Example unit with S.B.A. only and additional charges",
-  "{\"name\":\"Ganga 1st Floor\",\"model\":\"2 BHK\",\"superBuiltUpArea\":\"680\",\"builtUpArea\":\"\",\"deluxePrice\":\"20,00,000\",\"luxuryPrice\":\"22,00,000\",\"prices\":[{\"name\":\"Economy\",\"value\":\"18,00,000\"},{\"name\":\"O.O.E. Charge\",\"value\":\"50,000\"}],\"fields\":[]}",
+  "{\"name\":\"Ganga 2 BHK Flat 1st Floor\",\"superBuiltUpArea\":\"680\",\"builtUpArea\":\"\",\"deluxePrice\":\"20,00,000\",\"luxuryPrice\":\"22,00,000\",\"prices\":[{\"name\":\"Economy\",\"value\":\"18,00,000\"},{\"name\":\"O.O.E. Charge\",\"value\":\"50,000\"}],\"fields\":[]}",
   "",
   "FLAT PRICE HEADINGS",
   "Read the heading of EACH flat table independently, including additional tables in the same image. Never infer a grade from its amount, another table or the specification section.",
@@ -159,7 +164,7 @@ const extractionPrompt = [
   "• Separate Deluxe and Luxury columns → \"Auto\". Preserve both fields separately in each row. Leave a missing cell empty. Never copy one price into both fields.",
   "If no standard price column exists, use \"Auto\" and store named amounts in prices. If a grade heading is unclear, do not guess the grade. Never treat Economy or a fee as a generic price. If there are no flat tables, omit flatPriceHeading and use empty arrays for flats and flatTables.",
   "Example of the flat section only. Do not copy these sample amounts.",
-  "{\"flatPriceHeading\":\"Deluxe\",\"flats\":[{\"name\":\"Ganga 1st Floor\",\"deluxePrice\":\"20,00,000\"}],\"flatTables\":[{\"title\":\"1 BHK\",\"priceHeading\":\"Luxury\",\"units\":[{\"name\":\"Nano 1st Floor\",\"luxuryPrice\":\"13,00,000\"}]},{\"title\":\"3 BHK\",\"priceHeading\":\"Auto\",\"units\":[{\"name\":\"Aditi 1st Floor\",\"deluxePrice\":\"32,00,000\",\"luxuryPrice\":\"35,00,000\"}]},{\"title\":\"2 BHK Extension\",\"priceHeading\":\"Price\",\"units\":[{\"name\":\"Ganga 2nd Floor\",\"deluxePrice\":\"19,00,000\"}]}]}",
+  "{\"flatPriceHeading\":\"Deluxe\",\"flats\":[{\"name\":\"Ganga 2 BHK Flat 1st Floor\",\"deluxePrice\":\"20,00,000\"}],\"flatTables\":[{\"title\":\"1 BHK\",\"priceHeading\":\"Luxury\",\"units\":[{\"name\":\"Nano 1 BHK Flat 1st Floor\",\"luxuryPrice\":\"13,00,000\"}]},{\"title\":\"3 BHK\",\"priceHeading\":\"Auto\",\"units\":[{\"name\":\"Aditi 3 BHK Flat 1st Floor\",\"deluxePrice\":\"32,00,000\",\"luxuryPrice\":\"35,00,000\"}]},{\"title\":\"2 BHK Extension\",\"priceHeading\":\"Price\",\"units\":[{\"name\":\"Ganga 2 BHK Flat 2nd Floor\",\"deluxePrice\":\"19,00,000\"}]}]}",
   "",
   "OTHER SECTIONS",
   "Preserve dates, addresses, phone numbers, email, booking details, schedules, specifications, parking and notes exactly as printed. Keep each payment schedule with its own ordered steps. Remove only list numbering from steps and notes. Use deluxe for a single specification grade. Preserve additional specification grades verbatim in specificationNote if the template has no dedicated key. Do not infer dates, fix contradictory amounts or silently discard unusual charges.",
@@ -167,7 +172,12 @@ const extractionPrompt = [
   "Before returning, check every row and column against the image. Verify each value belongs to its original heading, empty sections contain no dummy rows, and all quotation marks inside values are escaped.",
   "",
   "ALLOWED JSON TEMPLATE",
-  JSON.stringify(importShape, null, 2),
+  JSON.stringify({
+    ...importShape,
+    bungalows: [{ ...importUnit, model: undefined }],
+    flats: [{ ...importUnit, model: undefined }],
+    flatTables: importShape.flatTables.map(table => ({ ...table, units: [{ ...importUnit, model: undefined }] })),
+  }, null, 2),
 ].join('\n');
 
 function checkImport(value: unknown, template: unknown, path: string): void {
@@ -1102,12 +1112,13 @@ export default function PriceListEditor({
                 Use + Add price for Economy, OOC Charge or any other heading. Matching names share a column within each table. Empty columns are hidden. Prices are written as shown (for example 56,50,000). The first table with rows is the
                 big headline table in the PDF.
               </p>
+              <p className={styles.hint}>Include BHK, Flat or Bungalow, G+1/G+2 and floor in the unit name once. Keep shop dimensions in Model.</p>
               <p className={styles.subheading}>Bungalows</p>
-              <RowsEditor rows={form.bungalows} columns={UNIT_COLUMNS} blank={{ name: '' }} addLabel="Add bungalow" onChange={(v) => update({ bungalows: v })} />
+              <RowsEditor rows={form.bungalows} columns={UNIT_COLUMNS.filter(col => col.key !== 'model')} blank={{ name: '' }} addLabel="Add bungalow" onChange={(v) => update({ bungalows: v })} />
               <p className={styles.subheading}>Flats</p>
               <FlatHeadingSelect rows={form.flats} value={form.flatPriceHeading}
                 onChange={flatPriceHeading => update({flatPriceHeading})} />
-              <RowsEditor rows={form.flats} columns={UNIT_COLUMNS} blank={{ name: '' }} addLabel="Add flat" onChange={(v) => update({ flats: v })} />
+              <RowsEditor rows={form.flats} columns={UNIT_COLUMNS.filter(col => col.key !== 'model')} blank={{ name: '' }} addLabel="Add flat" onChange={(v) => update({ flats: v })} />
               {form.flatTables.map((table, index) => (
                 <div key={index} className={styles.schedule}>
                   <div className={styles.toolbar}>
@@ -1135,7 +1146,7 @@ export default function PriceListEditor({
                       i === index ? {...row, priceHeading} : row)})} />
                   <RowsEditor
                     rows={table.units}
-                    columns={UNIT_COLUMNS}
+                    columns={UNIT_COLUMNS.filter(col => col.key !== 'model')}
                     blank={{ name: '' }}
                     addLabel="Add flat"
                     onChange={(units) => {

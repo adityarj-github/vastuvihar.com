@@ -5,7 +5,7 @@ import { BreadcrumbJsonLd } from '@/components/JsonLd';
 import styles from './price-list-detail.module.css';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPublicPriceList } from '@/lib/priceLists';
-import { unitAreas, detailColumns, orderedPriceColumns, shopModelHeading, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';
+import { homeUnit, unitAreas, detailColumns, orderedPriceColumns, shopModelHeading, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';
 import DownloadPriceListButton from './DownloadPriceListButton';
 
 // Lists are edited in the admin panel, so each request reads the current version.
@@ -50,17 +50,19 @@ function formatPrice(value?: string) {
 }
 
 function DataTable({
+  isShop = false,
   priceHeading,
   title,
   items,
 }: {
   title: string;
   items: PriceListUnit[];
+  isShop?: boolean;
   priceHeading?: string;
 }) {
   if (!items?.length) return null;
 
-  items = items.map(unitAreas);
+  items = items.map(isShop ? unitAreas : homeUnit);
   const details = detailColumns(items);
   const hasSba = items.some(item => item.superBuiltUpArea);
   const hasModel = items.some((item) => item.model);
@@ -70,7 +72,7 @@ function DataTable({
   const prices = orderedPriceColumns(items, undefined, priceHeading);
 
   return (
-    <section className={styles.unitCard} data-shop={title === "Shops" ? "yes" : undefined}>
+    <section className={styles.unitCard} data-shop={isShop ? "yes" : undefined}>
       <div className={styles.sectionTitleRow}>
         <h2 className={styles.headPrice}>{title}</h2>
         <span>{items.length.toString().padStart(2, '0')} options</span>
@@ -81,7 +83,7 @@ function DataTable({
           <thead>
             <tr>
               <th scope="col">Unit</th>
-              {hasModel && <th scope="col">{title === 'Shops' ? shopModelHeading(items, 'Model') : 'Model'}</th>}
+              {hasModel && <th scope="col">{isShop ? shopModelHeading(items, 'Model') : 'Model'}</th>}
               {hasCarpet && <th scope="col">Carpet Area</th>}
               {hasBuiltUp && <th scope="col">Built-up Area</th>}
               {hasSba && <th scope="col">S.B.A.</th>}
@@ -157,7 +159,7 @@ export default async function PriceListDetailPage({ params }: PageProps) {
       .map((table, index) => (
         <DataTable key={`flat-table-${index}`} title={table.title || 'Flats'} items={table.units} priceHeading={table.priceHeading} />
       )),
-    project.shops?.length ? <DataTable key="shops" title="Shops" items={project.shops} /> : null,
+    project.shops?.length ? <DataTable isShop key="shops" title="Shops" items={project.shops} /> : null,
     project.parking?.length ? (
       <section key="parking" className={styles.unitCard}>
         <div className={styles.sectionTitleRow}>
