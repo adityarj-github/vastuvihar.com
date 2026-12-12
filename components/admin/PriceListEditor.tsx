@@ -445,6 +445,50 @@ function LinesField({ label, value, onChange, rows = 4 }: { label: string; value
   );
 }
 
+const leavePriceMessage = 'You have unsaved changes. Go back without saving?';
+
+// The manager navigates via popstate. Handle a cancelled traversal before
+// its listener can unmount the editor. A native prompt covers page unloads.
+function guardPriceDraft() {
+  const editorHref = window.location.href;
+  const nav = (window as Window & { navigation?: { currentEntry?: { index: number } } }).navigation;
+  const editorIndex = nav?.currentEntry?.index;
+  let returning = false;
+  const back = (event: PopStateEvent) => {
+    if (returning && window.location.href === editorHref) {
+      returning = false;
+      event.stopImmediatePropagation();
+      return;
+    }
+    const dest = new URL(window.location.href);
+    const source = new URL(editorHref);
+    if (dest.pathname === source.pathname && ['tab','view','list','from'].every(
+      key => dest.searchParams.get(key) === source.searchParams.get(key)
+    )) return;
+    if (window.confirm(leavePriceMessage)) return;
+    event.stopImmediatePropagation();
+    // popstate runs after the address changes. Restore the original entry
+    // where supported, preserving both Back and Forward history.
+    const index = nav?.currentEntry?.index;
+    if (editorIndex !== undefined && index !== undefined && editorIndex >= 0 && index >= 0 && index !== editorIndex) {
+      returning = true;
+      window.history.go(editorIndex - index);
+    } else {
+      window.history.pushState(null, '', editorHref);
+    }
+  };
+  const unload = (event: BeforeUnloadEvent) => {
+    event.preventDefault();
+    event.returnValue = true;
+  };
+  window.addEventListener('popstate', back, true);
+  window.addEventListener('beforeunload', unload);
+  return () => {
+    window.removeEventListener('popstate', back, true);
+    window.removeEventListener('beforeunload', unload);
+  };
+}
+
 export default function PriceListEditor({
   target,
   sharedTemplate,
@@ -467,13 +511,7 @@ export default function PriceListEditor({
   const [slugTouched, setSlugTouched] = useState(!target.isNew || Boolean(target.project.slug));
   const [dirty, setDirty] = useState(false);
 
-  // Refreshing or closing the tab with unsaved changes asks first.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -563,6 +601,11 @@ export default function PriceListEditor({
   const [batchState, setBatchState] = useState('');
   const [batchCity, setBatchCity] = useState('');
   const [batchText, setBatchText] = useState('');
+  const hasDraft = dirty || Boolean(jsonText.trim() || batchText.trim()) || isPublished !== target.isPublished;
+  useEffect(() => {
+    if (hasDraft) return guardPriceDraft();
+  }, [hasDraft]);
+
   const [batchMessage, setBatchMessage] = useState('');
 
   async function checkBatchStatus() {
@@ -723,7 +766,7 @@ export default function PriceListEditor({
   }
 
   function cancel() {
-    if (dirty && !confirm('Discard your unsaved changes?')) return;
+    if (hasDraft && !window.confirm(leavePriceMessage)) return;
     onCancel();
   }
 
@@ -793,7 +836,7 @@ export default function PriceListEditor({
               View page ↗
             </a>
           ) : null}
-          <button type="button" className={styles.secondary} onClick={cancel}>
+          <button type="button" className={styles.secondary} onClick={cancel} disabled={saving}>
             Back to list
           </button>
         </div>
@@ -1200,7 +1243,7 @@ export default function PriceListEditor({
           </details>
 
           <div className={styles.stickyBar}>
-            <span className={styles.hint}>{dirty ? 'Unsaved changes' : 'No unsaved changes'}</span>
+            <span className={styles.hint}>{hasDraft ? 'Unsaved changes' : 'No unsaved changes'}</span>
             <div className={styles.toolbarGroup}>
               <button type="button" className={styles.secondary} onClick={cancel} disabled={saving}>
                 Cancel
