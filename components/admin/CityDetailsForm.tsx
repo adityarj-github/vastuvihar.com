@@ -17,7 +17,7 @@ type Props = {
   onClose: () => void;
 };
 
-const TEXT_FIELDS = ['officeAddress', 'siteAddress', 'contactPhones', 'email', 'footerMessage'] as const;
+const TEXT_FIELDS = ['officeAddress', 'siteAddress', 'contactPhones', 'email'] as const;
 const stripNumber = (line: string) => line.replace(/^\(?\(?\d+\)\s*/, '');
 
 /** The contact details a city shares with its price lists. */
@@ -38,7 +38,6 @@ export default function CityDetailsForm({ cityName, initial, lists, sharingCount
         siteAddress: effective.siteAddress || undefined,
         contactPhones: effective.contactPhones || undefined,
         email: effective.email || undefined,
-        footerMessage: effective.footerMessage || undefined,
         notes: effective.notes?.length ? effective.notes.map(stripNumber) : undefined,
       });
       setNote(`Copied from ${lists.find((l) => l.slug === copyFrom)?.projectName}. Check the fields, then save.`);

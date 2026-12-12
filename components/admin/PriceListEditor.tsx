@@ -103,7 +103,7 @@ const importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', super
 const importSpec = { particular: '', deluxe: '', luxury: '' };
 const importShape = {
   projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',
-  siteAddress: '', contactPhones: '', email: '', bookingStatus: '', footerMessage: '',
+  siteAddress: '', contactPhones: '', email: '', bookingStatus: '',
   bungalows: [importUnit], flats: [importUnit], shops: [importUnit],
   flatPriceHeading: '', flatTables: [{ title: '', priceHeading: '', units: [importUnit] }],
   parking: [{ name: '', size: '', price: '' }],
@@ -125,6 +125,7 @@ function phaseEntries(raw: string): unknown[] {
 }
 
 const extractionPrompt = [
+  'The PDF design supplies the footer. Omit footerMessage entirely. Do not copy footer greetings, slogans, helplines or website branding into notes or other fields. Keep actual legal terms and project contact details.',
   "Transcribe the supplied Vastu Vihar price-list images into valid JSON. Return only JSON, without Markdown, comments or explanations. Use the template below as the allowed structure. Keep every scalar value a double-quoted string. Use [] for absent lists and \"\" for absent text. Never copy example amounts or invent missing facts.",
   "",
   "OUTPUT",
@@ -192,6 +193,8 @@ function checkImport(value: unknown, template: unknown, path: string): void {
 
 function parseImport(raw: string): PriceListProject {
   const data = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
+  // Older exports may still carry a footer. The PDF design owns this text.
+  if (data && typeof data === 'object' && !Array.isArray(data)) delete data.footerMessage;
   checkImport(data, importShape, 'project');
   function heading(value?: string) {
     const text = value?.trim().toLowerCase();
@@ -960,7 +963,6 @@ export default function PriceListEditor({
               {target.isNew ? null : <p className={styles.hint}>The URL can&apos;t change once a list exists. Duplicate the list to publish it at a new URL.</p>}
               {shared('officeAddress', 'Office address *')}
               {shared('siteAddress', 'Site address *')}
-              {shared('footerMessage', 'Footer message (blank uses the design default)', { placeholder: 'Thanks For Visit' })}
               {chosenCity && Object.keys(chosenCity.details).length ? (
                 <p className={styles.hint}>
                   Ticked fields show {chosenCity.name}&apos;s shared details (set under Cities), so changing them there updates every phase that uses
@@ -1050,7 +1052,7 @@ export default function PriceListEditor({
                           const own = form[field];
                           return Array.isArray(own) ? own.length === 0 : !own;
                         };
-                        const fields = (['officeAddress', 'siteAddress', 'contactPhones', 'email', 'footerMessage', 'notes'] as SharedField[]).filter(
+                        const fields = (['officeAddress', 'siteAddress', 'contactPhones', 'email', 'notes'] as SharedField[]).filter(
                           (field) => cityHas(city.details, field) && (empty(field) || usesCity(field)),
                         );
                         update({ citySlug, useCityDetails: fields.length ? fields : undefined });

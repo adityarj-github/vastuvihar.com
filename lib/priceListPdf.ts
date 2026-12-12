@@ -599,7 +599,7 @@ function render(doc: jsPDF, p: PriceListProject, t: PdfTemplate, k: number, page
       fitSize(doc, contact, 138, S.footer);
       doc.text(contact, 70, bandTop + 4.8, { align: 'center', baseline: 'middle' });
     }
-    const message = p.footerMessage || L.defaultFooterMessage;
+    const message = L.defaultFooterMessage;
     if (message) {
       const size = (S.footer / 12.5) * 17;
       setFont(doc, size, 'bolditalic', 'times');

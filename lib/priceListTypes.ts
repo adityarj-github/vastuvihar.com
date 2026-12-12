@@ -438,7 +438,7 @@ export const PDF_LABEL_NAMES: Record<PdfLabelKey, string> = {
   notesHeading: 'Notes ribbon',
   shopSpecificationHeading: 'Shop specification ribbon',
   footerContactLabel: 'Footer: before the helpline',
-  defaultFooterMessage: 'Footer message when a list has none',
+  defaultFooterMessage: 'Footer message',
 };
 
 export const PDF_SIZE_KEYS = [
@@ -726,7 +726,6 @@ export function cleanPriceList(input: unknown): { project?: PriceListProject; er
     contactPhones: cleanText(input.contactPhones, SHORT),
     email: optional(input.email),
     bookingStatus: optional(input.bookingStatus),
-    footerMessage: optional(input.footerMessage),
     bungalows: units(input.bungalows, errors),
     flatPriceHeading: cleanFlatHeading(input.flatPriceHeading, errors),
     flats: units(input.flats, errors),
@@ -988,7 +987,7 @@ export function isExpiringSoon(entry: { status: PriceListStatus; activeUntil: st
 // whether to use the city's value (useCityDetails) or its own.
 // ---------------------------------------------------------------------------
 
-export const SHARED_FIELDS = ['officeAddress', 'siteAddress', 'contactPhones', 'email', 'footerMessage', 'notes'] as const;
+export const SHARED_FIELDS = ['officeAddress', 'siteAddress', 'contactPhones', 'email', 'notes'] as const;
 export type SharedField = (typeof SHARED_FIELDS)[number];
 
 export const SHARED_FIELD_NAMES: Record<SharedField, string> = {
@@ -996,7 +995,6 @@ export const SHARED_FIELD_NAMES: Record<SharedField, string> = {
   siteAddress: 'Site address',
   contactPhones: 'Contact phones',
   email: 'Email',
-  footerMessage: 'Footer message',
   notes: 'Notes & terms',
 };
 
@@ -1029,7 +1027,6 @@ export function cleanCityDetails(input: unknown): CityDetails {
     siteAddress: optional(b.siteAddress, 400),
     contactPhones: optional(b.contactPhones),
     email: optional(b.email),
-    footerMessage: optional(b.footerMessage),
     notes: notes.length ? notes : undefined,
   }) as CityDetails;
 }
