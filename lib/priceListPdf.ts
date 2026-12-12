@@ -126,7 +126,7 @@ function pdfMeasurement(value: string) {
     .replace(/[\u00a0\u202f]/g, ' ');
 }
 
-function unitColumns(title: string, items: Unit[], t: PdfTemplate, shop = false) {
+function unitColumns(title: string, items: Unit[], t: PdfTemplate, shop = false, priceHeading?: string) {
   const L = t.labels;
   items = items.map(unitAreas);
   const has = (key: keyof Unit) => items.some((item) => item[key]);
@@ -143,7 +143,7 @@ function unitColumns(title: string, items: Unit[], t: PdfTemplate, shop = false)
   if (has('superBuiltUpArea')) cols.push({ label: 'S.B.A.', sub, weight: 1, get: u => u.superBuiltUpArea });
   if (has('landArea')) cols.push({ label: L.landAreaColumn, sub, weight: 1, get: (u) => u.landArea });
   for (const field of detailColumns(items)) cols.push({ ...field, weight: 1.15 });
-  for (const field of orderedPriceColumns(items, L)) cols.push({ ...field, weight: 1.15 });
+  for (const field of orderedPriceColumns(items, L, priceHeading)) cols.push({ ...field, weight: 1.15 });
 
   return {
     cols,
@@ -452,7 +452,9 @@ function render(doc: jsPDF, p: PriceListProject, t: PdfTemplate, k: number, page
     const units = unitBlockRows(p, id);
     if (units) {
       if (!units.length) return y;
-      const { cols, rows } = unitColumns(title || unitTitle(id), units, t, id === 'shops');
+      const priceHeading = id === 'flats' ? p.flatPriceHeading :
+        p.flatTables?.find(table => flatTableBlock(table.id) === id)?.priceHeading;
+      const { cols, rows } = unitColumns(title || unitTitle(id), units, t, id === 'shops', priceHeading);
       return wide ? drawUnitTable(doc, c, x, y, w, cols, rows, z.headlineTable, id === 'shops') + 7 * k : drawUnitTable(doc, c, x, y, w, cols, rows, z.smallTable, id === 'shops') + 6 * k;
     }
 

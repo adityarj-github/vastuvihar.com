@@ -20,6 +20,7 @@ export type PriceListSpec = { particular: string; deluxe?: string; luxury?: stri
 
 /** An extra flat table with its own title, for example "Nano Flat" next to "2 BHK Flat". */
 export type PriceListFlatTable = {
+  priceHeading?: string;
   /** Stable id, so the layout can point at this table while tables are reordered. */
   id: string;
   title: string;
@@ -49,6 +50,7 @@ export type PriceListProject = {
   footerMessage?: string;
   bungalows?: PriceListUnit[];
   flats?: PriceListUnit[];
+  flatPriceHeading?: string;
   /** More flat tables, each with its own title, shown after the flats table. */
   flatTables?: PriceListFlatTable[];
   shops?: PriceListUnit[];
@@ -314,6 +316,17 @@ function cleanLayout(value: unknown): PriceListLayout | undefined {
 }
 
 /** Flat tables with a valid, unique id each; rows cleaned, empty tables dropped. */
+function cleanFlatHeading(raw: unknown, errors: string[]) {
+  if (raw === undefined || raw === '') return undefined;
+  const text = typeof raw === 'string' ? raw.trim().toLowerCase() : 'invalid';
+  if (!text || text === 'auto') return undefined;
+  if (text === 'delux' || text === 'deluxe') return 'Deluxe';
+  if (text === 'price') return 'Price';
+  if (text === 'luxury') return 'Luxury';
+  errors.push('Flat price heading must be Auto, Price, Deluxe or Luxury.');
+  return undefined;
+}
+
 function cleanFlatTables(value: unknown, errors: string[]): PriceListFlatTable[] {
   const used = new Set<string>();
   return list(value)
@@ -323,7 +336,7 @@ function cleanFlatTables(value: unknown, errors: string[]): PriceListFlatTable[]
       let id = typeof table.id === 'string' && FLAT_TABLE_ID.test(table.id) ? table.id : `t${index + 1}`;
       while (used.has(id)) id = newFlatTableId();
       used.add(id);
-      return { id, title: cleanText(table.title, SHORT), units: units(table.units, errors).map((u) => compact(u)) };
+      return { id, priceHeading: cleanFlatHeading(table.priceHeading, errors), title: cleanText(table.title, SHORT), units: units(table.units, errors).map((u) => compact(u)) };
     })
     .filter((table) => table.units.length);
 }
@@ -715,6 +728,7 @@ export function cleanPriceList(input: unknown): { project?: PriceListProject; er
     bookingStatus: optional(input.bookingStatus),
     footerMessage: optional(input.footerMessage),
     bungalows: units(input.bungalows, errors),
+    flatPriceHeading: cleanFlatHeading(input.flatPriceHeading, errors),
     flats: units(input.flats, errors),
     flatTables: cleanFlatTables(input.flatTables, errors),
     shops: units(input.shops, errors),
@@ -1054,8 +1068,12 @@ export function checkCityDetails(project: PriceListProject, city: PriceListCity 
 /** Share one column order between web and PDF, including sparse rows. */
 export function orderedPriceColumns(items: PriceListUnit[], labels = {
   deluxeColumn: 'Deluxe Price', luxuryColumn: 'Luxury Price', priceColumn: 'Price'
-}) {
+}, heading?: string) {
   const fields = namedPriceColumns(items);
+  const deluxe = items.some(u => u.deluxePrice);
+  // Never collapse two separate grades into a single amount.
+  const override = deluxe && items.some(u => u.luxuryPrice) ? undefined :
+    ['Price', 'Deluxe', 'Luxury'].find(name => name === heading);
   const luxury = items.some(u => u.luxuryPrice);
   const columns = fields.map(field => {
     const key = field.label.toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -1064,11 +1082,12 @@ export function orderedPriceColumns(items: PriceListUnit[], labels = {
       /^(ooe|ooc)(price|charge|charges|fee|fees|cost|rate)?$/.test(key) ? 3 : 4;
     return { ...field, rank };
   });
-  if (items.some(u => u.deluxePrice)) columns.push({
-    rank: 1, label: luxury || fields.length ? labels.deluxeColumn : labels.priceColumn,
+  if (deluxe) columns.push({
+    rank: override === 'Luxury' ? 2 : 1,
+    label: override ?? (luxury || fields.length ? labels.deluxeColumn : labels.priceColumn),
     get: (u: PriceListUnit) => u.deluxePrice,
   });
-  if (luxury) columns.push({rank: 2, label: labels.luxuryColumn, get: (u: PriceListUnit) => u.luxuryPrice});
+  if (luxury) columns.push({rank: override === 'Deluxe' ? 1 : 2, label: override ?? labels.luxuryColumn, get: (u: PriceListUnit) => u.luxuryPrice});
   return columns.sort((a, b) => a.rank - b.rank);
 }
 

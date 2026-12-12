@@ -68,7 +68,7 @@ function toForm(p: PriceListProject, cities: PriceListCity[]): Form {
     citySlug: resolveCitySlug(p, cities) ?? undefined,
     bungalows: (p.bungalows || []).map(unitAreas),
     flats: (p.flats || []).map(unitAreas),
-    flatTables: (p.flatTables || []).map((table) => ({ id: table.id || newFlatTableId(), title: table.title, units: (table.units || []).map(unitAreas) })),
+    flatTables: (p.flatTables || []).map((table) => ({ id: table.id || newFlatTableId(), title: table.title, priceHeading: table.priceHeading, units: (table.units || []).map(unitAreas) })),
     shops: (p.shops || []).map(unitAreas),
     parking: (p.parking || []).map((item) => ({ ...item, price: item.price == null ? undefined : String(item.price) })),
     paymentSchedules: (p.paymentSchedules || []).map((s) => ({ title: s.title, steps: s.steps.map(stripNumber) })),
@@ -105,7 +105,7 @@ const importShape = {
   projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',
   siteAddress: '', contactPhones: '', email: '', bookingStatus: '', footerMessage: '',
   bungalows: [importUnit], flats: [importUnit], shops: [importUnit],
-  flatTables: [{ title: '', units: [importUnit] }],
+  flatPriceHeading: '', flatTables: [{ title: '', priceHeading: '', units: [importUnit] }],
   parking: [{ name: '', size: '', price: '' }],
   paymentSchedules: [{ title: '', steps: [''] }],
   specifications: [importSpec], specificationNote: '',
@@ -148,6 +148,18 @@ const extractionPrompt = [
   "Example unit with S.B.A. only and additional charges",
   "{\"name\":\"Ganga 1st Floor\",\"model\":\"2 BHK\",\"superBuiltUpArea\":\"680\",\"builtUpArea\":\"\",\"deluxePrice\":\"20,00,000\",\"luxuryPrice\":\"22,00,000\",\"prices\":[{\"name\":\"Economy\",\"value\":\"18,00,000\"},{\"name\":\"O.O.E. Charge\",\"value\":\"50,000\"}],\"fields\":[]}",
   "",
+  "FLAT PRICE HEADINGS",
+  "Read the heading of EACH flat table independently, including additional tables in the same image. Never infer a grade from its amount, another table or the specification section.",
+  "For the first table, set flatPriceHeading on the project alongside flats. For every additional table, set priceHeading alongside title and units inside flatTables. Never put either heading in a unit row.",
+  "Use exactly one of these four values per table.",
+  "• Price or Unit Cost → \"Price\". Store the single amount in deluxePrice.",
+  "• Deluxe or Delux → \"Deluxe\". Store the amount in deluxePrice, even when Luxury is absent.",
+  "• Luxury → \"Luxury\". Store the amount in luxuryPrice and leave deluxePrice empty.",
+  "• Separate Deluxe and Luxury columns → \"Auto\". Preserve both fields separately in each row. Leave a missing cell empty. Never copy one price into both fields.",
+  "If no standard price column exists, use \"Auto\" and store named amounts in prices. If a grade heading is unclear, do not guess the grade. Never treat Economy or a fee as a generic price. If there are no flat tables, omit flatPriceHeading and use empty arrays for flats and flatTables.",
+  "Example of the flat section only. Do not copy these sample amounts.",
+  "{\"flatPriceHeading\":\"Deluxe\",\"flats\":[{\"name\":\"Ganga 1st Floor\",\"deluxePrice\":\"20,00,000\"}],\"flatTables\":[{\"title\":\"1 BHK\",\"priceHeading\":\"Luxury\",\"units\":[{\"name\":\"Nano 1st Floor\",\"luxuryPrice\":\"13,00,000\"}]},{\"title\":\"3 BHK\",\"priceHeading\":\"Auto\",\"units\":[{\"name\":\"Aditi 1st Floor\",\"deluxePrice\":\"32,00,000\",\"luxuryPrice\":\"35,00,000\"}]},{\"title\":\"2 BHK Extension\",\"priceHeading\":\"Price\",\"units\":[{\"name\":\"Ganga 2nd Floor\",\"deluxePrice\":\"19,00,000\"}]}]}",
+  "",
   "OTHER SECTIONS",
   "Preserve dates, addresses, phone numbers, email, booking details, schedules, specifications, parking and notes exactly as printed. Keep each payment schedule with its own ordered steps. Remove only list numbering from steps and notes. Use deluxe for a single specification grade. Preserve additional specification grades verbatim in specificationNote if the template has no dedicated key. Do not infer dates, fix contradictory amounts or silently discard unusual charges.",
   "",
@@ -181,6 +193,16 @@ function checkImport(value: unknown, template: unknown, path: string): void {
 function parseImport(raw: string): PriceListProject {
   const data = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
   checkImport(data, importShape, 'project');
+  function heading(value?: string) {
+    const text = value?.trim().toLowerCase();
+    if (!text || text === 'auto') return undefined;
+    if (text === 'delux') return 'Deluxe';
+    const result = ['Price', 'Deluxe', 'Luxury'].find(label => label.toLowerCase() === text);
+    if (!result) throw new Error('Invalid flat price heading. Choose Auto, Price, Deluxe or Luxury.');
+    return result;
+  }
+  if (data.flatPriceHeading !== undefined) data.flatPriceHeading = heading(data.flatPriceHeading);
+  for (const table of data.flatTables || []) table.priceHeading = heading(table.priceHeading);
   if (!Object.keys(data).length) throw new Error('Paste a price-list object with at least one field.');
   return { projectName: '', effectiveDate: '', officeAddress: '', siteAddress: '', contactPhones: '',
     notes: [], paymentSchedules: [], ...data, slug: slugify(data.projectName || '') };
@@ -402,6 +424,26 @@ function NamedPrices({ fields, onChange, custom }: {
       <button type="button" className={styles.small}
         onClick={() => onChange([...fields, { name: '', value: '' }])}>+ Add {custom ? 'field' : 'price'}</button>
     </div>
+  );
+}
+
+function FlatHeadingSelect({ rows, value, onChange }: {
+  rows: PriceListUnit[];
+  value?: string;
+  onChange: (value: string) => void;
+}) {
+  const both = rows.some(r => r.deluxePrice?.trim()) && rows.some(r => r.luxuryPrice?.trim());
+  return (
+    <label className={styles.field} style={{maxWidth: 340, marginBottom: 12}}>
+      Flat price heading
+      <select disabled={both} value={both ? 'Auto' : value || 'Auto'} onChange={ev => onChange(ev.target.value)}>
+        <option value="Auto">{both ? 'Deluxe and Luxury' : 'Auto'}</option>
+        <option value="Price">Price</option>
+        <option value="Deluxe">Deluxe</option>
+        <option value="Luxury">Luxury</option>
+      </select>
+      <span className={styles.hint}>{both ? 'Both grades have prices and will appear separately.' : 'Changes the single price heading without changing amounts.'}</span>
+    </label>
   );
 }
 
@@ -1061,6 +1103,8 @@ export default function PriceListEditor({
               <p className={styles.subheading}>Bungalows</p>
               <RowsEditor rows={form.bungalows} columns={UNIT_COLUMNS} blank={{ name: '' }} addLabel="Add bungalow" onChange={(v) => update({ bungalows: v })} />
               <p className={styles.subheading}>Flats</p>
+              <FlatHeadingSelect rows={form.flats} value={form.flatPriceHeading}
+                onChange={flatPriceHeading => update({flatPriceHeading})} />
               <RowsEditor rows={form.flats} columns={UNIT_COLUMNS} blank={{ name: '' }} addLabel="Add flat" onChange={(v) => update({ flats: v })} />
               {form.flatTables.map((table, index) => (
                 <div key={index} className={styles.schedule}>
@@ -1084,6 +1128,9 @@ export default function PriceListEditor({
                       onRemove={() => update({ flatTables: form.flatTables.filter((_, i) => i !== index) })}
                     />
                   </div>
+                  <FlatHeadingSelect rows={table.units} value={table.priceHeading}
+                    onChange={priceHeading => update({flatTables: form.flatTables.map((row, i) =>
+                      i === index ? {...row, priceHeading} : row)})} />
                   <RowsEditor
                     rows={table.units}
                     columns={UNIT_COLUMNS}

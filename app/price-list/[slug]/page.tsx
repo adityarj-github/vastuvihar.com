@@ -50,11 +50,13 @@ function formatPrice(value?: string) {
 }
 
 function DataTable({
+  priceHeading,
   title,
   items,
 }: {
   title: string;
   items: PriceListUnit[];
+  priceHeading?: string;
 }) {
   if (!items?.length) return null;
 
@@ -65,7 +67,7 @@ function DataTable({
   const hasCarpet = items.some((item) => item.carpetArea);
   const hasBuiltUp = items.some((item) => item.builtUpArea);
   const hasLand = items.some((item) => item.landArea);
-  const prices = orderedPriceColumns(items);
+  const prices = orderedPriceColumns(items, undefined, priceHeading);
 
   return (
     <section className={styles.unitCard} data-shop={title === "Shops" ? "yes" : undefined}>
@@ -149,11 +151,11 @@ export default async function PriceListDetailPage({ params }: PageProps) {
 
   const unitTables = [
     project.bungalows?.length ? <DataTable key="bungalows" title="Bungalows" items={project.bungalows} /> : null,
-    project.flats?.length ? <DataTable key="flats" title="Flats" items={project.flats} /> : null,
+    project.flats?.length ? <DataTable key="flats" title="Flats" items={project.flats} priceHeading={project.flatPriceHeading} /> : null,
     ...(project.flatTables || [])
       .filter((table) => table.units?.length)
       .map((table, index) => (
-        <DataTable key={`flat-table-${index}`} title={table.title || 'Flats'} items={table.units} />
+        <DataTable key={`flat-table-${index}`} title={table.title || 'Flats'} items={table.units} priceHeading={table.priceHeading} />
       )),
     project.shops?.length ? <DataTable key="shops" title="Shops" items={project.shops} /> : null,
     project.parking?.length ? (
