@@ -691,3 +691,15 @@
     color: black !important;
 }
 .unitCard .table :is(th, td) { min-width: 6.5rem; }
+
+
+.unitCard[data-shop="yes"] .tableShell { min-width: 0; overflow-x: auto; }
+.unitCard[data-shop="yes"] .table :is(th, td) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 7rem;
+    max-width: 16rem;
+    line-height: 1.45;
+}
+.unitCard[data-shop="yes"] .table .priceCell { min-width: 8rem; }
+.unitCard[data-shop="yes"] .areaUnit { display: inline-block; }

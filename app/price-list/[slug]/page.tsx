@@ -5,7 +5,7 @@ import { BreadcrumbJsonLd } from '@/components/JsonLd';
 import styles from './price-list-detail.module.css';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPublicPriceList } from '@/lib/priceLists';
-import { namedPriceColumns, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';
+import { orderedPriceColumns, shopModelHeading, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';
 import DownloadPriceListButton from './DownloadPriceListButton';
 
 // Lists are edited in the admin panel, so each request reads the current version.
@@ -62,12 +62,10 @@ function DataTable({
   const hasCarpet = items.some((item) => item.carpetArea);
   const hasBuiltUp = items.some((item) => item.builtUpArea);
   const hasLand = items.some((item) => item.landArea);
-  const extra = namedPriceColumns(items);
-  const hasDeluxe = items.some((item) => item.deluxePrice);
-  const hasLuxury = items.some((item) => item.luxuryPrice);
+  const prices = orderedPriceColumns(items);
 
   return (
-    <section className={styles.unitCard}>
+    <section className={styles.unitCard} data-shop={title === "Shops" ? "yes" : undefined}>
       <div className={styles.sectionTitleRow}>
         <h2 className={styles.headPrice}>{title}</h2>
         <span>{items.length.toString().padStart(2, '0')} options</span>
@@ -78,13 +76,11 @@ function DataTable({
           <thead>
             <tr>
               <th scope="col">Unit</th>
-              {hasModel && <th scope="col">Model</th>}
+              {hasModel && <th scope="col">{title === 'Shops' ? shopModelHeading(items, 'Model') : 'Model'}</th>}
               {hasCarpet && <th scope="col">Carpet Area</th>}
               {hasBuiltUp && <th scope="col">Built-up Area</th>}
               {hasLand && <th scope="col">Land Area</th>}
-              {hasDeluxe && <th scope="col">{hasLuxury || extra.length ? 'Deluxe Price' : 'Price'}</th>}
-              {hasLuxury && <th scope="col">Luxury Price</th>}
-              {extra.map(field => <th scope="col" key={field.label}>{field.label}</th>)}
+              {prices.map((field, i) => <th scope="col" key={i}>{field.label}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -96,7 +92,7 @@ function DataTable({
                   <td>
                     {item.carpetArea ? (
                       <>
-                        {item.carpetArea} <span className={styles.areaUnit}>sq.ft.</span>
+                        {item.carpetArea} {/^\s*[\d,.]+\s*$/.test(item.carpetArea) && <span className={styles.areaUnit}>sq.ft.</span>}
                       </>
                     ) : (
                       '—'
@@ -107,7 +103,7 @@ function DataTable({
                   <td>
                     {item.builtUpArea ? (
                       <>
-                        {item.builtUpArea} <span className={styles.areaUnit}>sq.ft.</span>
+                        {item.builtUpArea} {/^\s*[\d,.]+\s*$/.test(item.builtUpArea) && <span className={styles.areaUnit}>sq.ft.</span>}
                       </>
                     ) : (
                       '—'
@@ -118,17 +114,15 @@ function DataTable({
                   <td>
                     {item.landArea ? (
                       <>
-                        {item.landArea} <span className={styles.areaUnit}>sq.ft.</span>
+                        {item.landArea} {/^\s*[\d,.]+\s*$/.test(item.landArea) && <span className={styles.areaUnit}>sq.ft.</span>}
                       </>
                     ) : (
                       '—'
                     )}
                   </td>
                 )}
-                {hasDeluxe && <td className={styles.priceCell}>{formatPrice(item.deluxePrice)}</td>}
-                {hasLuxury && <td className={styles.priceCell}>{formatPrice(item.luxuryPrice)}</td>}
-                {extra.map(field => (
-                  <td className={styles.priceCell} key={field.label}>{formatPrice(field.get(item))}</td>
+                {prices.map((field, i) => (
+                  <td className={styles.priceCell} key={i}>{formatPrice(field.get(item))}</td>
                 ))}
               </tr>
             ))}

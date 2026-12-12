@@ -1015,3 +1015,31 @@ export function checkCityDetails(project: PriceListProject, city: PriceListCity 
     .filter((field) => REQUIRED_SHARED.includes(field) && !cityHas(city.details, field) && !project[field])
     .map((field) => `${city.name} has no ${SHARED_FIELD_NAMES[field].toLowerCase()} yet. Add it under Cities, or untick "Same as city".`);
 }
+
+
+/** Share one column order between web and PDF, including sparse rows. */
+export function orderedPriceColumns(items: PriceListUnit[], labels = {
+  deluxeColumn: 'Deluxe Price', luxuryColumn: 'Luxury Price', priceColumn: 'Price'
+}) {
+  const fields = namedPriceColumns(items);
+  const luxury = items.some(u => u.luxuryPrice);
+  const columns = fields.map(field => {
+    const key = field.label.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const rank = /^economy(price|rate|cost|charge|charges)?$/.test(key) ? 0 :
+      /^delux(e)?(price|rate)?$/.test(key) ? 1 : /^luxury(price|rate)?$/.test(key) ? 2 :
+      /^(ooe|ooc)(price|charge|charges|fee|fees|cost|rate)?$/.test(key) ? 3 : 4;
+    return { ...field, rank };
+  });
+  if (items.some(u => u.deluxePrice)) columns.push({
+    rank: 1, label: luxury || fields.length ? labels.deluxeColumn : labels.priceColumn,
+    get: (u: PriceListUnit) => u.deluxePrice,
+  });
+  if (luxury) columns.push({rank: 2, label: labels.luxuryColumn, get: (u: PriceListUnit) => u.luxuryPrice});
+  return columns.sort((a, b) => a.rank - b.rank);
+}
+
+export function shopModelHeading(items: PriceListUnit[], fallback: string) {
+  const models = items.map(u => u.model?.trim() || '').filter(Boolean);
+  const count = models.filter(v => /\d[^a-z]*[x×✕]\s*\d/i.test(v) || /\d\s*(?:ft|feet).*[x×✕]\s*\d/i.test(v)).length;
+  return !count ? fallback : count === models.length ? 'Dimensions' : 'Model / Dimensions';
+}

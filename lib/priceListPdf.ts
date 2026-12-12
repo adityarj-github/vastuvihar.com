@@ -21,7 +21,7 @@ import {
   type PdfTemplate,
   type PriceListProject,
   type PriceListSpec,
-  namedPriceColumns,
+  orderedPriceColumns, shopModelHeading,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
 
@@ -116,22 +116,31 @@ function unitKinds(p: PriceListProject) {
 type Col = { label: string; sub?: string; weight: number; left?: boolean };
 
 /** Columns and cell text for a unit table, showing only columns that have data. */
-function unitColumns(title: string, items: Unit[], t: PdfTemplate) {
+// Built-in PDF fonts cannot reliably encode Unicode prime marks.
+function pdfMeasurement(value: string) {
+  return value
+    .replace(/[″“”‟‶＂]/g, '"')
+    .replace(/[′‘’‛‵ʼ＇]/g, "'")
+    .replace(/([0-9])''/g, '$1"')
+    .replace(/\s*[×✕]\s*/g, ' x ')
+    .replace(/[\u00a0\u202f]/g, ' ');
+}
+
+function unitColumns(title: string, items: Unit[], t: PdfTemplate, shop = false) {
   const L = t.labels;
   const has = (key: keyof Unit) => items.some((item) => item[key]);
-  const hasLuxury = has('luxuryPrice');
-  const extra = namedPriceColumns(items);
   const sub = L.areaUnit || undefined;
   const cols: Array<Col & { get: (u: Unit) => string | undefined }> = [
     { label: title, weight: 1.75, left: true, get: (u) => u.name },
   ];
-  if (has('model')) cols.push({ label: L.modelColumn, weight: 0.75, get: (u) => u.model });
+  if (has('model')) cols.push({
+    label: shop ? shopModelHeading(items, L.modelColumn) : L.modelColumn,
+    weight: shop ? 1.65 : 0.75, get: (u) => u.model,
+  });
   if (has('carpetArea')) cols.push({ label: L.carpetAreaColumn, sub, weight: 1, get: (u) => u.carpetArea });
   if (has('builtUpArea')) cols.push({ label: L.builtUpAreaColumn, sub, weight: 0.9, get: (u) => u.builtUpArea });
   if (has('landArea')) cols.push({ label: L.landAreaColumn, sub, weight: 1, get: (u) => u.landArea });
-  if (has('deluxePrice')) cols.push({ label: hasLuxury || extra.length ? L.deluxeColumn : L.priceColumn, weight: 1.15, get: (u) => u.deluxePrice });
-  if (hasLuxury) cols.push({ label: L.luxuryColumn, weight: 1.15, get: (u) => u.luxuryPrice });
-  for (const field of extra) cols.push({ ...field, weight: 1.15 });
+  for (const field of orderedPriceColumns(items, L)) cols.push({ ...field, weight: 1.15 });
 
   return {
     cols,
@@ -149,13 +158,32 @@ type TableStyle = {
 };
 
 /** Coloured header, filled rows, grid. Returns the bottom y. */
-function drawUnitTable(doc: jsPDF, c: Palette, x: number, y: number, w: number, cols: Col[], rows: string[][], st: TableStyle) {
+function drawUnitTable(doc: jsPDF, c: Palette, x: number, y: number, w: number, cols: Col[], rows: string[][], st: TableStyle, shop = false) {
   const total = cols.reduce((sum, col) => sum + col.weight, 0);
   const widths = cols.map((col) => (w * col.weight) / total);
   const xs = widths.map((_, i) => x + widths.slice(0, i).reduce((a, b) => a + b, 0));
-  const pad = 2.5;
+  const pad = Math.min(2.5, Math.min(...widths) * 0.12);
   const bodyTop = y + st.headH;
-  const bottom = bodyTop + rows.length * st.rowH;
+  const room = (i: number) => widths[i] - 2 * pad;
+  const lineHeight = st.bodySize * PT * 1.22;
+  setFont(doc, st.bodySize, 'bold');
+  const wrapped = rows.map(row => row.map((value, i) => {
+    const clean = pdfMeasurement(value).replace(/[\r\n]+/g, ' ').trim() || '-';
+    return shop && doc.getTextWidth(clean) > room(i)
+      ? doc.splitTextToSize(clean, room(i)) as string[] : [clean];
+  }));
+  const edges = [bodyTop];
+  wrapped.forEach(row => {
+    const lines = Math.max(1, ...row.map(cell => cell.length));
+    const height = lines > 1 ? Math.max(st.rowH, lines * lineHeight + 1.6) : st.rowH;
+    edges.push(edges[edges.length - 1] + height);
+  });
+  const bottom = edges[edges.length - 1];
+  const fitCell = (value: string, i: number, size: number) => {
+    const fitted = fitSize(doc, value, room(i), size);
+    const width = doc.getTextWidth(value);
+    if (width > room(i)) doc.setFontSize(fitted * room(i) / width * 0.98);
+  };
 
   setFill(doc, c.primary);
   doc.rect(x, y, w, st.headH, 'F');
@@ -167,22 +195,26 @@ function drawUnitTable(doc: jsPDF, c: Palette, x: number, y: number, w: number, 
     const tx = col.left ? xs[i] + pad : xs[i] + widths[i] / 2;
     const align = col.left ? 'left' : 'center';
     setFont(doc, st.headSize, st.italicHead ? 'bolditalic' : 'bold');
-    fitSize(doc, col.label, widths[i] - 2 * pad, st.headSize);
+    fitCell(col.label, i, st.headSize);
     doc.text(col.label, tx, col.sub ? y + st.headH * 0.4 : y + st.headH / 2, { align, baseline: 'middle' });
     if (col.sub) {
       setFont(doc, Math.max(st.headSize * 0.42, 5), 'italic');
+      fitCell(col.sub, i, Math.max(st.headSize * 0.42, 5));
       doc.text(col.sub, tx, y + st.headH * 0.78, { align, baseline: 'middle' });
     }
   });
 
-  rows.forEach((row, r) => {
-    const cy = bodyTop + r * st.rowH + st.rowH / 2;
-    row.forEach((cell, i) => {
+  wrapped.forEach((row, r) => {
+    const cy = (edges[r] + edges[r + 1]) / 2;
+    row.forEach((lines, i) => {
       const left = cols[i].left;
-      setFont(doc, st.bodySize, 'bold');
-      fitSize(doc, cell, widths[i] - 2 * pad, st.bodySize);
       setInk(doc, i === 0 && st.redNames ? c.primary : c.text);
-      doc.text(cell, left ? xs[i] + pad : xs[i] + widths[i] / 2, cy, { align: left ? 'left' : 'center', baseline: 'middle' });
+      lines.forEach((line, j) => {
+        setFont(doc, st.bodySize, 'bold');
+        fitCell(line, i, st.bodySize);
+        const ty = cy + (j - (lines.length - 1) / 2) * lineHeight;
+        doc.text(line, left ? xs[i] + pad : xs[i] + widths[i] / 2, ty, { align: left ? 'left' : 'center', baseline: 'middle' });
+      });
     });
   });
 
@@ -192,7 +224,7 @@ function drawUnitTable(doc: jsPDF, c: Palette, x: number, y: number, w: number, 
   xs.slice(1).forEach((lx) => doc.line(lx, y, lx, bodyTop));
   setStroke(doc, c.gridLine);
   xs.slice(1).forEach((lx) => doc.line(lx, bodyTop, lx, bottom));
-  for (let r = 1; r < rows.length; r += 1) doc.line(x, bodyTop + r * st.rowH, x + w, bodyTop + r * st.rowH);
+  for (let r = 1; r < rows.length; r += 1) doc.line(x, edges[r], x + w, edges[r]);
   doc.setLineWidth(0.6);
   setStroke(doc, c.primary);
   doc.rect(x, y, w, bottom - y, 'S');
@@ -417,8 +449,8 @@ function render(doc: jsPDF, p: PriceListProject, t: PdfTemplate, k: number, page
     const units = unitBlockRows(p, id);
     if (units) {
       if (!units.length) return y;
-      const { cols, rows } = unitColumns(title || unitTitle(id), units, t);
-      return wide ? drawUnitTable(doc, c, x, y, w, cols, rows, z.headlineTable) + 7 * k : drawUnitTable(doc, c, x, y, w, cols, rows, z.smallTable) + 6 * k;
+      const { cols, rows } = unitColumns(title || unitTitle(id), units, t, id === 'shops');
+      return wide ? drawUnitTable(doc, c, x, y, w, cols, rows, z.headlineTable, id === 'shops') + 7 * k : drawUnitTable(doc, c, x, y, w, cols, rows, z.smallTable, id === 'shops') + 6 * k;
     }
 
     switch (id) {
