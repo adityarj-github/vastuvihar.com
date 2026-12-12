@@ -1,79 +1,82 @@
-"""Run python3 update_price_fields.py in the Vastu Vihar project root."""
+"""Run from the project root. Adds a read-only batch status check."""
 from pathlib import Path
-import tempfile, shutil
-edits = {
-'lib/priceListPdf.ts': [
-("  type PdfTemplate,\n  type PriceListProject,\n  type PriceListSpec,\n  type PriceListUnit,\n} from '@/lib/priceListTypes';\n\n", "  type PdfTemplate,\n  type PriceListProject,\n  type PriceListSpec,\n  namedPriceColumns,\n  type PriceListUnit,\n} from '@/lib/priceListTypes';\n\n"),
-("  const L = t.labels;\n  const has = (key: keyof Unit) => items.some((item) => item[key]);\n  const hasLuxury = has('luxuryPrice');\n  const sub = L.areaUnit || undefined;\n  const cols: Array<Col & { get: (u: Unit) => string | undefined }> = [\n    { label: title, weight: 1.75, left: true, get: (u) => u.name },\n", "  const L = t.labels;\n  const has = (key: keyof Unit) => items.some((item) => item[key]);\n  const hasLuxury = has('luxuryPrice');\n  const extra = namedPriceColumns(items);\n  const sub = L.areaUnit || undefined;\n  const cols: Array<Col & { get: (u: Unit) => string | undefined }> = [\n    { label: title, weight: 1.75, left: true, get: (u) => u.name },\n"),
-("  if (has('carpetArea')) cols.push({ label: L.carpetAreaColumn, sub, weight: 1, get: (u) => u.carpetArea });\n  if (has('builtUpArea')) cols.push({ label: L.builtUpAreaColumn, sub, weight: 0.9, get: (u) => u.builtUpArea });\n  if (has('landArea')) cols.push({ label: L.landAreaColumn, sub, weight: 1, get: (u) => u.landArea });\n  if (has('deluxePrice')) cols.push({ label: hasLuxury ? L.deluxeColumn : L.priceColumn, weight: 1.15, get: (u) => u.deluxePrice });\n  if (hasLuxury) cols.push({ label: L.luxuryColumn, weight: 1.15, get: (u) => u.luxuryPrice });\n\n  return {\n    cols,\n", "  if (has('carpetArea')) cols.push({ label: L.carpetAreaColumn, sub, weight: 1, get: (u) => u.carpetArea });\n  if (has('builtUpArea')) cols.push({ label: L.builtUpAreaColumn, sub, weight: 0.9, get: (u) => u.builtUpArea });\n  if (has('landArea')) cols.push({ label: L.landAreaColumn, sub, weight: 1, get: (u) => u.landArea });\n  if (has('deluxePrice')) cols.push({ label: hasLuxury || extra.length ? L.deluxeColumn : L.priceColumn, weight: 1.15, get: (u) => u.deluxePrice });\n  if (hasLuxury) cols.push({ label: L.luxuryColumn, weight: 1.15, get: (u) => u.luxuryPrice });\n  for (const field of extra) cols.push({ ...field, weight: 1.15 });\n\n  return {\n    cols,\n"),
-],
-'lib/priceListTypes.ts': [
-('  landArea?: string;\n  deluxePrice?: string;\n  luxuryPrice?: string;\n};\n\nexport type PriceListSpec = { particular: string; deluxe?: string; luxury?: string };\n', '  landArea?: string;\n  deluxePrice?: string;\n  luxuryPrice?: string;\n  prices?: NamedPrice[];\n};\n\nexport type PriceListSpec = { particular: string; deluxe?: string; luxury?: string };\n'),
-('}\n\n/** Flat tables with a valid, unique id each; rows cleaned, empty tables dropped. */\nfunction cleanFlatTables(value: unknown): PriceListFlatTable[] {\n  const used = new Set<string>();\n  return list(value)\n    .filter(isObject)\n', '}\n\n/** Flat tables with a valid, unique id each; rows cleaned, empty tables dropped. */\nfunction cleanFlatTables(value: unknown, errors: string[]): PriceListFlatTable[] {\n  const used = new Set<string>();\n  return list(value)\n    .filter(isObject)\n'),
-("      let id = typeof table.id === 'string' && FLAT_TABLE_ID.test(table.id) ? table.id : `t${index + 1}`;\n      while (used.has(id)) id = newFlatTableId();\n      used.add(id);\n      return { id, title: cleanText(table.title, SHORT), units: units(table.units).map((u) => compact(u)) };\n    })\n    .filter((table) => table.units.length);\n}\n", "      let id = typeof table.id === 'string' && FLAT_TABLE_ID.test(table.id) ? table.id : `t${index + 1}`;\n      while (used.has(id)) id = newFlatTableId();\n      used.add(id);\n      return { id, title: cleanText(table.title, SHORT), units: units(table.units, errors).map((u) => compact(u)) };\n    })\n    .filter((table) => table.units.length);\n}\n"),
-('  return text || undefined;\n}\n\nfunction units(value: unknown): PriceListUnit[] {\n  return list(value)\n    .filter(isObject)\n    .map((u) => ({\n', '  return text || undefined;\n}\n\nexport type NamedPrice = { name: string; value: string };\n\nfunction priceKey(name: string) {\n  return name.trim().replace(/\\s+/g, \' \').toLowerCase();\n}\n\n/** One ordered set of headers per table, with sparse cells. */\nexport function namedPriceColumns(items: PriceListUnit[]) {\n  const labels = new Map<string, string>();\n  for (const unit of items) {\n    for (const field of unit.prices || []) {\n      const key = priceKey(field.name);\n      if (key && field.value.trim() && !labels.has(key)) labels.set(key, field.name.trim());\n    }\n  }\n  return Array.from(labels, ([key, label]) => ({\n    label,\n    get: (unit: PriceListUnit) => unit.prices?.find(field => priceKey(field.name) === key)?.value,\n  }));\n}\n\nfunction cleanNamedPrices(raw: unknown, errors: string[], unit: string): NamedPrice[] | undefined {\n  if (raw === undefined) return;\n  if (!Array.isArray(raw) || raw.length > MAX_ROWS) {\n    errors.push(unit + \': prices must be an array of up to \' + MAX_ROWS + \' fields.\');\n    return;\n  }\n  const prices: NamedPrice[] = [];\n  const seen = new Set<string>();\n  for (const field of raw) {\n    if (!isObject(field) || typeof field.name !== \'string\' || typeof field.value !== \'string\' ||\n        field.name.length > SHORT || field.value.length > SHORT) {\n      errors.push(unit + \': each price needs a text name and value up to \' + SHORT + \' characters.\');\n      continue;\n    }\n    const name = cleanText(field.name, SHORT);\n    const value = cleanText(field.value, SHORT);\n    if (!name && !value) continue;\n    if (!name || !value) {\n      errors.push(unit + \': enter both a price name and a value.\');\n      continue;\n    }\n    const key = priceKey(name);\n    if (seen.has(key)) errors.push(unit + \': duplicate price name "\' + name + \'".\');\n    seen.add(key);\n    prices.push({ name, value });\n  }\n  return prices.length ? prices : undefined;\n}\n\nfunction units(value: unknown, errors: string[]): PriceListUnit[] {\n  return list(value)\n    .filter(isObject)\n    .map((u) => ({\n'),
-('      landArea: optional(u.landArea),\n      deluxePrice: optional(u.deluxePrice),\n      luxuryPrice: optional(u.luxuryPrice),\n    }))\n    .filter((u) => u.name);\n}\n', "      landArea: optional(u.landArea),\n      deluxePrice: optional(u.deluxePrice),\n      luxuryPrice: optional(u.luxuryPrice),\n      prices: cleanNamedPrices(u.prices, errors, cleanText(u.name, SHORT) || 'Unnamed unit'),\n    }))\n    .filter((u) => u.name);\n}\n"),
-('    email: optional(input.email),\n    bookingStatus: optional(input.bookingStatus),\n    footerMessage: optional(input.footerMessage),\n    bungalows: units(input.bungalows),\n    flats: units(input.flats),\n    flatTables: cleanFlatTables(input.flatTables),\n    shops: units(input.shops),\n    parking: list(input.parking)\n      .filter(isObject)\n      .map((p) => compact({ name: cleanText(p.name, SHORT), size: optional(p.size), price: optional(p.price) }))\n', '    email: optional(input.email),\n    bookingStatus: optional(input.bookingStatus),\n    footerMessage: optional(input.footerMessage),\n    bungalows: units(input.bungalows, errors),\n    flats: units(input.flats, errors),\n    flatTables: cleanFlatTables(input.flatTables, errors),\n    shops: units(input.shops, errors),\n    parking: list(input.parking)\n      .filter(isObject)\n      .map((p) => compact({ name: cleanText(p.name, SHORT), size: optional(p.size), price: optional(p.price) }))\n'),
-],
-'components/admin/PriceListEditor.tsx': [
-("\n\n// The prompt and validator use the same field template.\nconst importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', landArea: '', deluxePrice: '', luxuryPrice: '' };\nconst importSpec = { particular: '', deluxe: '', luxury: '' };\nconst importShape = {\n  projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',\n", "\n\n// The prompt and validator use the same field template.\nconst importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', landArea: '', deluxePrice: '', luxuryPrice: '', prices: [{ name: '', value: '' }] };\nconst importSpec = { particular: '', deluxe: '', luxury: '' };\nconst importShape = {\n  projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',\n"),
-("  'Use the field template below. Repeated objects illustrate row structure. Use [] for absent sections.',\n  'Preserve row order, language, dates, currency, Indian digit grouping and units. Keep all values as strings.',\n  'Use empty strings for missing or unreadable text. Never invent prices, contact details or dates.',\n  'Use deluxePrice for a single price and deluxe for a single specification grade. Keep luxury separate.',\n  'Place additional named flat tables in flatTables. Keep each schedule and its steps together.',\n  'Keep legal notes verbatim, without list numbering. Omit decorative headings and signatures.',\n  JSON.stringify(importShape, null, 2),\n", '  \'Use the field template below. Repeated objects illustrate row structure. Use [] for absent sections.\',\n  \'Preserve row order, language, dates, currency, Indian digit grouping and units. Keep all values as strings.\',\n  \'Use empty strings for missing or unreadable text. Never invent prices, contact details or dates.\',\n  \'Use deluxePrice for Deluxe or a single unlabeled unit price and luxuryPrice for Luxury. Use deluxe for a single specification grade.\',\n  \'For every other named price or charge on a bungalow, flat, additional flat table unit or shop, use prices in that row. Preserve each printed column name exactly. Example: "prices":[{"name":"Economy","value":"28,00,000"},{"name":"OOC Charge","value":"50,000"}].\',\n  \'Use [] if there are no additional prices. Omit blank cells. Do not repeat a field name in a row or copy a charge into the base price. Keep percentages and rates as printed.\',\n  \'Place additional named flat tables in flatTables. Keep each schedule and its steps together.\',\n  \'Keep legal notes verbatim, without list numbering. Omit decorative headings and signatures.\',\n  JSON.stringify(importShape, null, 2),\n'),
-("    if (!Object.prototype.hasOwnProperty.call(fields, key)) throw new Error('Unknown field: ' + path + '.' + key);\n    checkImport(item, fields[key], path + '.' + key);\n  }\n  for (const key of ['name', 'particular', 'steps', 'title', 'units']) {\n    if (key in fields && !(key in value)) throw new Error(path + '.' + key + ' is missing.');\n  }\n}\n", "    if (!Object.prototype.hasOwnProperty.call(fields, key)) throw new Error('Unknown field: ' + path + '.' + key);\n    checkImport(item, fields[key], path + '.' + key);\n  }\n  for (const key of ['name', 'value', 'particular', 'steps', 'title', 'units']) {\n    if (key in fields && !(key in value)) throw new Error(path + '.' + key + ' is missing.');\n  }\n}\n"),
-("                  </td>\n                  {columns.map((col) => (\n                    <td key={col.key}>\n                      <input\n                        className={`${styles.cellInput} ${col.wide ? styles.wideCell : ''}`}\n                        aria-label={`${col.label}, row ${index + 1}`}\n", "                  </td>\n                  {columns.map((col) => (\n                    <td key={col.key}>\n                      {col.key === 'prices' ? (\n                        <NamedPrices\n                          fields={(row[col.key] as PriceListUnit['prices']) || []}\n                          onChange={prices => onChange(rows.map((item, i) => i === index ? { ...item, prices } : item))}\n                        />\n                      ) : (\n                      <input\n                        className={`${styles.cellInput} ${col.wide ? styles.wideCell : ''}`}\n                        aria-label={`${col.label}, row ${index + 1}`}\n"),
-('                          onChange(next);\n                        }}\n                      />\n                    </td>\n                  ))}\n                  <td>\n', '                          onChange(next);\n                        }}\n                      />\n                      )}\n                    </td>\n                  ))}\n                  <td>\n'),
-("  );\n}\n\nconst UNIT_COLUMNS: Column<PriceListUnit>[] = [\n  { key: 'name', label: 'Name', wide: true, placeholder: 'Kaveri 4 BHK' },\n  { key: 'model', label: 'Model' },\n", '  );\n}\n\nfunction NamedPrices({ fields, onChange }: {\n  fields: NonNullable<PriceListUnit[\'prices\']>;\n  onChange: (next: NonNullable<PriceListUnit[\'prices\']>) => void;\n}) {\n  return (\n    <div style={{ display: \'grid\', gap: 6, justifyItems: \'start\' }}>\n      {fields.map((field, i) => (\n        <div key={i} style={{ display: \'flex\', gap: 6 }}>\n          {([\'name\', \'value\'] as const).map(key => (\n            <input key={key} className={styles.cellInput} style={{ minWidth: 130 }}\n              aria-label={\'Price \' + key + \' \' + (i + 1)}\n              placeholder={key === \'name\' ? \'OOC Charge\' : \'50,000\'}\n              value={field[key]}\n              onChange={e => onChange(fields.map((item, j) =>\n                i === j ? { ...item, [key]: e.target.value } : item))}\n            />\n          ))}\n          <button type="button" className={styles.iconButton} aria-label={\'Remove price \' + (i + 1)}\n            onClick={() => onChange(fields.filter((_, j) => i !== j))}>×</button>\n        </div>\n      ))}\n      <button type="button" className={styles.small}\n        onClick={() => onChange([...fields, { name: \'\', value: \'\' }])}>+ Add price</button>\n    </div>\n  );\n}\n\nconst UNIT_COLUMNS: Column<PriceListUnit>[] = [\n  { key: \'name\', label: \'Name\', wide: true, placeholder: \'Kaveri 4 BHK\' },\n  { key: \'model\', label: \'Model\' },\n'),
-("  { key: 'landArea', label: 'Land (sq.ft.)' },\n  { key: 'deluxePrice', label: 'Deluxe / price', placeholder: '56,50,000' },\n  { key: 'luxuryPrice', label: 'Luxury price' },\n];\n\nconst SPEC_COLUMNS: Column<PriceListSpec>[] = [\n", "  { key: 'landArea', label: 'Land (sq.ft.)' },\n  { key: 'deluxePrice', label: 'Deluxe / price', placeholder: '56,50,000' },\n  { key: 'luxuryPrice', label: 'Luxury price' },\n  { key: 'prices', label: 'Named prices & charges' },\n];\n\nconst SPEC_COLUMNS: Column<PriceListSpec>[] = [\n"),
-('            <summary>Units &amp; prices</summary>\n            <div className={styles.sectionBody}>\n              <p className={styles.hint}>\n                Columns left empty in every row are hidden. Prices are written as shown (for example 56,50,000). The first table with rows is the\n                big headline table in the PDF.\n              </p>\n              <p className={styles.subheading}>Bungalows</p>\n', '            <summary>Units &amp; prices</summary>\n            <div className={styles.sectionBody}>\n              <p className={styles.hint}>\n                Use + Add price for Economy, OOC Charge or any other heading. Matching names share a column within each table. Empty columns are hidden. Prices are written as shown (for example 56,50,000). The first table with rows is the\n                big headline table in the PDF.\n              </p>\n              <p className={styles.subheading}>Bungalows</p>\n'),
-],
-'app/price-list/[slug]/price-list-detail.module.css': [
-('}\n\n.unitCard .tableShell {\n    flex: 1;\n}\n\n', '}\n\n.unitCard .tableShell {\n    overflow-x: auto;\n    flex: 1;\n}\n\n'),
-('    }\n\n    .unitCard .tableShell {\n        flex: none;\n    }\n\n', '    }\n\n    .unitCard .tableShell {\n    overflow-x: auto;\n        flex: none;\n    }\n\n'),
-('\n.headPrice {\n    color: black !important;\n}', '\n.headPrice {\n    color: black !important;\n}\n.unitCard .table :is(th, td) { min-width: 6.5rem; }\n'),
-],
-'app/price-list/[slug]/page.tsx': [
-("import styles from './price-list-detail.module.css';\nimport { createPageMetadata } from '@/lib/metadata';\nimport { getPublicPriceList } from '@/lib/priceLists';\nimport type { PriceListProject } from '@/lib/priceListTypes';\nimport DownloadPriceListButton from './DownloadPriceListButton';\n\n// Lists are edited in the admin panel, so each request reads the current version.\n", "import styles from './price-list-detail.module.css';\nimport { createPageMetadata } from '@/lib/metadata';\nimport { getPublicPriceList } from '@/lib/priceLists';\nimport { namedPriceColumns, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';\nimport DownloadPriceListButton from './DownloadPriceListButton';\n\n// Lists are edited in the admin panel, so each request reads the current version.\n"),
-("\n    return createPageMetadata({\n      title: from ? `${project.projectName} Price List: From ${from}` : `${project.projectName} Price List`,\n      description: `${project.projectName} prices valid ${project.effectiveDate}${from ? `, from ${from}` : ''}. See unit areas, deluxe and luxury prices, the payment schedule and specifications.`,\n      path: `/price-list/${slug}/`,\n    });\n  });\n", "\n    return createPageMetadata({\n      title: from ? `${project.projectName} Price List: From ${from}` : `${project.projectName} Price List`,\n      description: `${project.projectName} prices valid ${project.effectiveDate}${from ? `, from ${from}` : ''}. See unit areas, prices and charges, the payment schedule and specifications.`,\n      path: `/price-list/${slug}/`,\n    });\n  });\n"),
-("\nfunction formatPrice(value?: string) {\n  if (!value) return '—';\n  if (value.includes('/Sq.')) return value;\n  return `₹${value}`;\n}\n\n", "\nfunction formatPrice(value?: string) {\n  if (!value) return '—';\n  if (!/^[0-9][0-9,.]*$/.test(value.trim())) return value;\n  return `₹${value}`;\n}\n\n"),
-('  items,\n}: {\n  title: string;\n  items: Array<{\n    name: string;\n    carpetArea?: string;\n    builtUpArea?: string;\n    landArea?: string;\n    deluxePrice?: string;\n    luxuryPrice?: string;\n    model?: string;\n  }>;\n}) {\n  if (!items?.length) return null;\n\n', '  items,\n}: {\n  title: string;\n  items: PriceListUnit[];\n}) {\n  if (!items?.length) return null;\n\n'),
-('  const hasCarpet = items.some((item) => item.carpetArea);\n  const hasBuiltUp = items.some((item) => item.builtUpArea);\n  const hasLand = items.some((item) => item.landArea);\n  const hasDeluxe = items.some((item) => item.deluxePrice);\n  const hasLuxury = items.some((item) => item.luxuryPrice);\n\n', '  const hasCarpet = items.some((item) => item.carpetArea);\n  const hasBuiltUp = items.some((item) => item.builtUpArea);\n  const hasLand = items.some((item) => item.landArea);\n  const extra = namedPriceColumns(items);\n  const hasDeluxe = items.some((item) => item.deluxePrice);\n  const hasLuxury = items.some((item) => item.luxuryPrice);\n\n'),
-('              {hasCarpet && <th scope="col">Carpet Area</th>}\n              {hasBuiltUp && <th scope="col">Built-up Area</th>}\n              {hasLand && <th scope="col">Land Area</th>}\n              {hasDeluxe && <th scope="col">{hasLuxury ? \'Deluxe Price\' : \'Price\'}</th>}\n              {hasLuxury && <th scope="col">Luxury Price</th>}\n            </tr>\n          </thead>\n          <tbody>\n', '              {hasCarpet && <th scope="col">Carpet Area</th>}\n              {hasBuiltUp && <th scope="col">Built-up Area</th>}\n              {hasLand && <th scope="col">Land Area</th>}\n              {hasDeluxe && <th scope="col">{hasLuxury || extra.length ? \'Deluxe Price\' : \'Price\'}</th>}\n              {hasLuxury && <th scope="col">Luxury Price</th>}\n              {extra.map(field => <th scope="col" key={field.label}>{field.label}</th>)}\n            </tr>\n          </thead>\n          <tbody>\n'),
-('                )}\n                {hasDeluxe && <td className={styles.priceCell}>{formatPrice(item.deluxePrice)}</td>}\n                {hasLuxury && <td className={styles.priceCell}>{formatPrice(item.luxuryPrice)}</td>}\n              </tr>\n            ))}\n          </tbody>\n', '                )}\n                {hasDeluxe && <td className={styles.priceCell}>{formatPrice(item.deluxePrice)}</td>}\n                {hasLuxury && <td className={styles.priceCell}>{formatPrice(item.luxuryPrice)}</td>}\n                {extra.map(field => (\n                  <td className={styles.priceCell} key={field.label}>{formatPrice(field.get(item))}</td>\n                ))}\n              </tr>\n            ))}\n          </tbody>\n'),
-],
-}
+import shutil, tempfile
+path=Path('components/admin/PriceListEditor.tsx')
+s=path.read_text()
+if 'async function checkBatchStatus()' in s:
+    raise SystemExit('Already installed.')
+def change(old,new):
+    global s
+    if s.count(old)!=1: raise SystemExit('Editor version differs. No changes made: '+old[:50])
+    s=s.replace(old,new)
+anchor='  async function createPhaseBatch() {'
+change(anchor,r'''  async function checkBatchStatus() {
+    const city = cities.find(c => c.slug === batchCity && c.state === batchState);
+    if (!city || saving) return;
+    setSaving(true);
+    setBatchMessage('Checking saved lists…');
+    try {
+      const response = await fetch('/api/admin/price-lists', { cache: 'no-store' });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.success || !Array.isArray(data.lists))
+        throw new Error(data?.error || 'Cannot read saved lists. Check your session and refresh.');
+      type Row = {project:{slug:string;projectName:string};citySlug:string|null;status:string;isDeleted:boolean};
+      const rows: Row[] = data.lists;
+      const describe = (r: Row) => r.project.projectName + ' (' + r.project.slug + ') — ' +
+        (r.isDeleted ? 'deleted — restore in Deleted' : r.status) +
+        (r.citySlug !== city.slug ? ' — assigned to ' + (r.citySlug || 'no city') : '');
+      const lines = [city.name + (city.isActive ? '' : ' — city hidden on website')];
+      if (batchText.trim()) {
+        const entries: unknown = JSON.parse(batchText.trim());
+        if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a non-empty JSON array.');
+        const seen = new Set<string>();
+        entries.forEach((entry, index) => {
+          try {
+            const parsed = parseImport(JSON.stringify(entry));
+            if ((parsed.city && parsed.city.trim().toLowerCase() !== city.name.trim().toLowerCase()) ||
+                (parsed.state && parsed.state.trim().toLowerCase() !== city.state.trim().toLowerCase()))
+              throw new Error('Location differs from selection.');
+            const result = cleanPriceList({...parsed, citySlug: city.slug});
+            if (!result.project) throw new Error(result.errors.join(' '));
+            const slug = result.project.slug;
+            if (seen.has(slug)) throw new Error('Repeated URL in batch: ' + slug);
+            seen.add(slug);
+            const match = rows.find(r => r.project.slug === slug);
+            lines.push(match ? 'Will skip: ' + describe(match) : slug + ' — no existing URL found');
+          } catch (err) { lines.push('Entry ' + (index + 1) + ': ' + (err as Error).message); }
+        });
+      } else {
+        const matches = rows.filter(r => r.citySlug === city.slug || r.project.projectName.toLowerCase().startsWith(city.name.toLowerCase() + ' '));
+        lines.push(...matches.map(describe));
+        if (!matches.length) lines.push('No matching saved lists found.');
+      }
+      setBatchMessage(lines.join('\n'));
+    } catch (err) { setBatchMessage((err as Error).message); }
+    finally { setSaving(false); }
+  }
 
-edits['components/admin/PriceListEditor.tsx'].extend([('function move<T>(items: T[], index: number, by: number) {', "\nfunction recoverPrices(form: Form) {\n  const units = [...form.bungalows, ...form.flats, ...form.shops, ...form.flatTables.flatMap(t => t.units)];\n  const proposals: { note: string; row: PriceListUnit; name: string; value: string }[] = [];\n  const key = (s: string) => s.toLowerCase().replace(/[.\\s]/g, '');\n  for (const note of form.notes) {\n    const match = /^(Economy price|O\\.?O\\.?[EC]\\.? charge)\\s+[–-]\\s+(.+):\\s*₹\\s*([\\d,]+)\\.?$/i.exec(note.trim());\n    if (!match) continue;\n    const rows = units.filter(u => u.name.trim() === match[2].trim());\n    if (rows.length !== 1) continue;\n    const name = /^economy/i.test(match[1]) ? 'Economy' : /c/i.test(match[1].split(' ')[0]) ? 'OOC Charge' : 'O.O.E. Charge';\n    proposals.push({note, row: rows[0], name, value: match[3]});\n  }\n  const special = 'Economy prices in lakh INR – Yamuna 60, Kaveri 45, Jayanti 42, Simplex 35.';\n  if (form.projectName === 'Bhagalpur Project 4 Tentative' && form.notes.includes(special)) {\n    const values = [['Yamuna 5 BHK','60,00,000'],['Kaveri 4 BHK','45,00,000'],['Jayanti 3 BHK','42,00,000'],['Simplex 2 BHK','35,00,000']];\n    for (const [label,value] of values) {\n      const rows = form.bungalows.filter(u => u.name === label);\n      if (rows.length === 1) proposals.push({note:special,row:rows[0],name:'Economy',value});\n    }\n  }\n  const safe = proposals.filter(p =>\n    !p.row.prices?.some(f => key(f.name) === key(p.name)) &&\n    proposals.filter(q => q.row === p.row && key(q.name) === key(p.name)).length === 1\n  );\n  const accepted = safe.filter(p => p.note !== special || safe.filter(q => q.note === special).length === 4);\n  const apply = (row: PriceListUnit) => {\n    const add = accepted.filter(p => p.row === row).map(({name,value}) => ({name,value}));\n    return add.length ? {...row,prices:[...(row.prices || []),...add]} : row;\n  };\n  return {\n    changes: accepted.map(p => p.row.name + ' — ' + p.name + ' ₹' + p.value),\n    patch: {\n      bungalows: form.bungalows.map(apply), flats: form.flats.map(apply), shops: form.shops.map(apply),\n      flatTables: form.flatTables.map(t => ({...t,units:t.units.map(apply)})),\n      notes: form.notes.filter(n => !accepted.some(p => p.note === n)),\n    },\n  };\n}\n\nfunction move<T>(items: T[], index: number, by: number) {"), ('            <summary>Units &amp; prices</summary>\n            <div className={styles.sectionBody}>', '            <summary>Units &amp; prices</summary>\n            <div className={styles.sectionBody}>\n              <button type="button" className={styles.small} onClick={() => {\n                const { changes, patch } = recoverPrices(form);\n                if (!changes.length) {\n                  window.alert(\'No unambiguous price notes to move. Existing values are protected. Use + Add price for missing fields.\');\n                  return;\n                }\n                if (window.confirm(\'Move these values from notes to columns? Review the draft before saving.\\n\\n\' + changes.join(\'\\n\'))) update(patch);\n              }}>Recover prices from notes</button>')])
-pending = {}
-for file, patches in edits.items():
-    path = Path(file)
-    if not path.is_file():
-        raise SystemExit(f"Missing {path}. Run from the full project root. No files changed.")
-    raw = path.read_bytes()
-    source = original = raw.decode().replace("\r\n", "\n")
-    if file.endswith('PriceListEditor.tsx') and 'function recoverPrices(form: Form)' in source and 'Recover prices from notes</button>' in source:
-        continue
-    for old, new in patches:
-        if source.count(new) == 1:
-            continue
-        if source.count(old) != 1:
-            raise SystemExit(f"Unexpected version of {path}. No files changed.")
-        source = source.replace(old, new, 1)
-    if source != original:
-        if b"\r\n" in raw:
-            source = source.replace("\n", "\r\n")
-        pending[path] = source.encode()
-if not pending:
-    raise SystemExit("Already updated.")
-backup = Path(tempfile.mkdtemp(prefix="vastu-prices-backup-", dir=Path.cwd().parent))
-print("Original files saved in", backup)
-for path in pending:
-    (backup / path).parent.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(path, backup / path)
-try:
-    for path, data in pending.items():
-        path.write_bytes(data)
-        print("Updated", path)
+'''+anchor)
+change('                <p role="status">{batchMessage}</p>', '''                <p role="status" style={{whiteSpace:'pre-wrap'}}>{batchMessage}</p>''')
+anchor='                <button type="button" className={styles.secondary} disabled={!batchCity || !batchText.trim()}'
+change(anchor,'''                <button type="button" className={styles.secondary} disabled={!batchCity} onClick={checkBatchStatus}>Check saved lists</button>
+                <label><input type="checkbox" checked={isPublished} onChange={e => setIsPublished(e.target.checked)} /> Publish new lists (subject to schedule)</label>
+                <p className={styles.hint}>Unchecked imports are inactive. Existing URLs, including deleted lists, are skipped. Check with or without JSON.</p>
+'''+anchor)
+change('    let existing = 0;', '    let existing = 0;\n    const skipped: string[] = [];')
+change('if (response.status === 409) { existing++; continue; }','if (response.status === 409) { existing++; skipped.push(project.slug); continue; }')
+change('        created++;',"""        const confirmation = await response.json().catch(() => null);
+        if (response.status !== 201 || !confirmation?.success || confirmation.slug !== project.slug)
+          throw new Error('Save unconfirmed for ' + project.slug + '. Check saved lists before retrying.');
+        created++;""")
+change("      onSaved(city.name + ': ' + created + ' created, ' + existing + ' existing URLs skipped.');","""      const summary = city.name + ': ' + created + (isPublished ? ' created (check schedule)' : ' created as inactive') +
+        (existing ? '. Skipped existing URLs: ' + skipped.join(', ') : '');
+      if (!created) setBatchMessage(summary + '. Use Check saved lists to see their status.');
+      else onSaved(summary);""")
+for old,new in [('setBatchState(e.target.value);', 'setBatchMessage(\'\'); setBatchState(e.target.value);'),('onChange={e => setBatchCity(e.target.value)}','onChange={e => { setBatchMessage(\'\'); setBatchCity(e.target.value); }}'),('onChange={e => setBatchText(e.target.value)}','onChange={e => { setBatchMessage(\'\'); setBatchText(e.target.value); }}')]:change(old,new)
+backup=Path(tempfile.mkdtemp(prefix='batch-check-',dir=Path.cwd().parent))/path.name
+shutil.copy2(path,backup)
+try: path.write_text(s)
 except BaseException:
-    for path in pending:
-        shutil.copy2(backup / path, path)
+    shutil.copy2(backup,path)
     raise
-print("Done. Restart your Next.js server.")
+print('Installed. Backup:',backup)

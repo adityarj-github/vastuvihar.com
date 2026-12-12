@@ -525,12 +525,58 @@ export default function PriceListEditor({
   const [batchText, setBatchText] = useState('');
   const [batchMessage, setBatchMessage] = useState('');
 
+  async function checkBatchStatus() {
+    const city = cities.find(c => c.slug === batchCity && c.state === batchState);
+    if (!city || saving) return;
+    setSaving(true);
+    setBatchMessage('Checking saved lists…');
+    try {
+      const response = await fetch('/api/admin/price-lists', { cache: 'no-store' });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.success || !Array.isArray(data.lists))
+        throw new Error(data?.error || 'Cannot read saved lists. Check your session and refresh.');
+      type Row = {project:{slug:string;projectName:string};citySlug:string|null;status:string;isDeleted:boolean};
+      const rows: Row[] = data.lists;
+      const describe = (r: Row) => r.project.projectName + ' (' + r.project.slug + ') — ' +
+        (r.isDeleted ? 'deleted — restore in Deleted' : r.status) +
+        (r.citySlug !== city.slug ? ' — assigned to ' + (r.citySlug || 'no city') : '');
+      const lines = [city.name + (city.isActive ? '' : ' — city hidden on website')];
+      if (batchText.trim()) {
+        const entries: unknown = JSON.parse(batchText.trim());
+        if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a non-empty JSON array.');
+        const seen = new Set<string>();
+        entries.forEach((entry, index) => {
+          try {
+            const parsed = parseImport(JSON.stringify(entry));
+            if ((parsed.city && parsed.city.trim().toLowerCase() !== city.name.trim().toLowerCase()) ||
+                (parsed.state && parsed.state.trim().toLowerCase() !== city.state.trim().toLowerCase()))
+              throw new Error('Location differs from selection.');
+            const result = cleanPriceList({...parsed, citySlug: city.slug});
+            if (!result.project) throw new Error(result.errors.join(' '));
+            const slug = result.project.slug;
+            if (seen.has(slug)) throw new Error('Repeated URL in batch: ' + slug);
+            seen.add(slug);
+            const match = rows.find(r => r.project.slug === slug);
+            lines.push(match ? 'Will skip: ' + describe(match) : slug + ' — no existing URL found');
+          } catch (err) { lines.push('Entry ' + (index + 1) + ': ' + (err as Error).message); }
+        });
+      } else {
+        const matches = rows.filter(r => r.citySlug === city.slug || r.project.projectName.toLowerCase().startsWith(city.name.toLowerCase() + ' '));
+        lines.push(...matches.map(describe));
+        if (!matches.length) lines.push('No matching saved lists found.');
+      }
+      setBatchMessage(lines.join('\n'));
+    } catch (err) { setBatchMessage((err as Error).message); }
+    finally { setSaving(false); }
+  }
+
   async function createPhaseBatch() {
     const city = cities.find(c => c.slug === batchCity && c.state === batchState);
     if (!city || saving) return;
     setSaving(true);
     let created = 0;
     let existing = 0;
+    const skipped: string[] = [];
     try {
       const entries: unknown = JSON.parse(batchText.trim());
       if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a JSON array containing at least one phase.');
@@ -557,14 +603,20 @@ export default function PriceListEditor({
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ project, isPublished, activeFrom: activeFrom || null, activeUntil: activeUntil || null, pdfDesign: ownDesign }),
         });
-        if (response.status === 409) { existing++; continue; }
+        if (response.status === 409) { existing++; skipped.push(project.slug); continue; }
         if (!response.ok) {
           const detail = await response.json().catch(() => ({}));
           throw new Error(project.projectName + ': ' + (detail.error || response.statusText));
         }
+        const confirmation = await response.json().catch(() => null);
+        if (response.status !== 201 || !confirmation?.success || confirmation.slug !== project.slug)
+          throw new Error('Save unconfirmed for ' + project.slug + '. Check saved lists before retrying.');
         created++;
       }
-      onSaved(city.name + ': ' + created + ' created, ' + existing + ' existing URLs skipped.');
+      const summary = city.name + ': ' + created + (isPublished ? ' created (check schedule)' : ' created as inactive') +
+        (existing ? '. Skipped existing URLs: ' + skipped.join(', ') : '');
+      if (!created) setBatchMessage(summary + '. Use Check saved lists to see their status.');
+      else onSaved(summary);
     } catch (error) {
       setBatchMessage(created + ' created, ' + existing + ' skipped. ' + (error as Error).message);
     } finally {
@@ -705,22 +757,25 @@ export default function PriceListEditor({
               <summary>Add in batch</summary>
               <fieldset className={styles.sectionBody} disabled={saving}>
                 <label className={styles.field}>State
-                  <select value={batchState} onChange={e => { setBatchState(e.target.value); setBatchCity(''); }}>
+                  <select value={batchState} onChange={e => { setBatchMessage(''); setBatchState(e.target.value); setBatchCity(''); }}>
                     <option value="">Choose state</option>
                     {Array.from(new Set(cities.map(c => c.state))).sort().map(s => <option key={s}>{s}</option>)}
                   </select>
                 </label>
                 <label className={styles.field}>City
-                  <select disabled={!batchState} value={batchCity} onChange={e => setBatchCity(e.target.value)}>
+                  <select disabled={!batchState} value={batchCity} onChange={e => { setBatchMessage(''); setBatchCity(e.target.value); }}>
                     <option value="">Choose city</option>
                     {cities.filter(c => c.state === batchState).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </select>
                 </label>
                 <label className={styles.field}>JSON array of phases
-                  <textarea disabled={!batchCity} rows={10} value={batchText} spellCheck={false} onChange={e => setBatchText(e.target.value)} />
+                  <textarea disabled={!batchCity} rows={10} value={batchText} spellCheck={false} onChange={e => { setBatchMessage(''); setBatchText(e.target.value); }} />
                 </label>
+                <button type="button" className={styles.secondary} disabled={!batchCity} onClick={checkBatchStatus}>Check saved lists</button>
+                <label><input type="checkbox" checked={isPublished} onChange={e => setIsPublished(e.target.checked)} /> Publish new lists (subject to schedule)</label>
+                <p className={styles.hint}>Unchecked imports are inactive. Existing URLs, including deleted lists, are skipped. Check with or without JSON.</p>
                 <button type="button" className={styles.secondary} disabled={!batchCity || !batchText.trim()} onClick={createPhaseBatch}>Create phase price lists</button>
-                <p role="status">{batchMessage}</p>
+                <p role="status" style={{whiteSpace:'pre-wrap'}}>{batchMessage}</p>
               </fieldset>
             </details>
           )}
