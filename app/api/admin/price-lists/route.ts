@@ -218,6 +218,37 @@ export async function PATCH(request: Request) {
       });
       return NextResponse.json({ success: true, count: result.length });
     }
+    if (body?.phaseCity !== undefined) {
+      const city = body.phaseCity;
+      if (typeof city !== 'string' || !city || !Array.isArray(body.order) || !Array.isArray(body.previous))
+        return jsonError('Invalid city order.', 400);
+      const all = await getAllPriceLists();
+      const rows = all.filter(e => !e.isDeleted && e.citySlug === city);
+      const before = rows.map(e => e.project.slug);
+      const requested: string[] = body.order;
+      if (before.length !== body.previous.length || before.some((slug, i) => slug !== body.previous[i]))
+        return jsonError('The phase list changed. Refresh before reordering.', 409);
+      if (!before.length || requested.length !== before.length || new Set(requested).size !== before.length ||
+          requested.some(slug => !before.includes(slug))) return jsonError('Invalid phase order.', 400);
+
+      // Reuse this city's slots. If old positions tie, normalize while preserving the other groups.
+      const tied = new Set(rows.map(e => e.sortOrder)).size !== rows.length;
+      const targets = new Map(before.map((slug, i) => [slug, requested[i]] as const));
+      const oldRanks = new Map(all.map(e => [e.project.slug, e.sortOrder] as const));
+      for (const [index, entry] of all.entries()) {
+        const slug = targets.get(entry.project.slug) ?? entry.project.slug;
+        const sortOrder = tied ? index : oldRanks.get(entry.project.slug)!;
+        if (oldRanks.get(slug) === sortOrder) continue;
+        await prisma.priceList.upsert({
+          where: { slug },
+          update: { sortOrder, updatedBy: admin.email },
+          create: { slug, data: null, sortOrder, updatedBy: admin.email },
+        });
+      }
+      revalidatePriceLists();
+      await audit(admin, 'price_list.reordered', 'price_list', undefined, { city, count: requested.length });
+      return NextResponse.json({ success: true });
+    }
     const order: unknown[] = Array.isArray(body?.order) ? body.order.slice(0, 500) : [];
     const current = (await getAllPriceLists()).map((entry) => entry.project.slug);
     const given = [...new Set(order.filter((slug): slug is string => typeof slug === 'string' && current.includes(slug)))];

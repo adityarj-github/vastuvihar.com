@@ -110,8 +110,24 @@ const importShape = {
   specifications: [importSpec], specificationNote: '',
   shopSpecifications: [{ particular: '', deluxe: '' }], notes: [''],
 };
+function phaseImportSlug(name: string, city?: PriceListCity) {
+  const title = slugify(name);
+  if (!city || !title) return title;
+  const prefix = slugify(city.name);
+  if (title === prefix || title.startsWith(prefix + '-') || title.startsWith(city.slug + '-')) return title;
+  return slugify(city.slug + '-' + title).replace(/-+$/, '');
+}
+
+function phaseEntries(raw: string): unknown[] {
+  const data: unknown = JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, '$1'));
+  return Array.isArray(data) ? data : [data];
+}
+
 const extractionPrompt = [
   'Transcribe this Vastu Vihar price-list image into one JSON object. Return JSON only.',
+  'Set projectName and phaseLabel to the printed phase name only. Never use Vastu Vihar, the developer name, city or state as the project name.',
+  'Example: Vastu Vihar Samastipur Phase 2 Extension 4 becomes "projectName":"Phase 2 Extension 4","phaseLabel":"Phase 2 Extension 4". Keep phase numbers, extensions, and distinguishing unit types.',
+  'If there is no phase, use the printed project identifier or distinct list title. If none is present leave both names blank for manual entry. Never invent a phase. Put city and state only in their own fields when clearly printed.',
   'Use the field template below. Repeated objects illustrate row structure. Use [] for absent sections.',
   'Preserve row order, language, dates, currency, Indian digit grouping and units. Keep all values as strings.',
   'Use empty strings for missing or unreadable text. Never invent prices, contact details or dates.',
@@ -440,10 +456,13 @@ export default function PriceListEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
+  const [singleImport, setSingleImport] = useState(false);
   const update = (patch: Partial<Form>) => {
     setForm((current) => {
       const next = { ...current, ...patch };
-      if (target.isNew && !slugTouched && patch.projectName !== undefined) next.slug = slugify(patch.projectName);
+      if (target.isNew && !slugTouched && (patch.projectName !== undefined || (singleImport && 'citySlug' in patch))) {
+        next.slug = singleImport ? phaseImportSlug(next.projectName, cities.find(c => c.slug === next.citySlug)) : slugify(next.projectName);
+      }
       return next;
     });
     setDirty(true);
@@ -542,7 +561,7 @@ export default function PriceListEditor({
         (r.citySlug !== city.slug ? ' — assigned to ' + (r.citySlug || 'no city') : '');
       const lines = [city.name + (city.isActive ? '' : ' — city hidden on website')];
       if (batchText.trim()) {
-        const entries: unknown = JSON.parse(batchText.trim());
+        const entries = phaseEntries(batchText);
         if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a non-empty JSON array.');
         const seen = new Set<string>();
         entries.forEach((entry, index) => {
@@ -551,7 +570,7 @@ export default function PriceListEditor({
             if ((parsed.city && parsed.city.trim().toLowerCase() !== city.name.trim().toLowerCase()) ||
                 (parsed.state && parsed.state.trim().toLowerCase() !== city.state.trim().toLowerCase()))
               throw new Error('Location differs from selection.');
-            const result = cleanPriceList({...parsed, citySlug: city.slug});
+            const result = cleanPriceList({...parsed, slug: phaseImportSlug(parsed.projectName, city), citySlug: city.slug});
             if (!result.project) throw new Error(result.errors.join(' '));
             const slug = result.project.slug;
             if (seen.has(slug)) throw new Error('Repeated URL in batch: ' + slug);
@@ -579,8 +598,8 @@ export default function PriceListEditor({
     let restored = 0;
     const counts = () => created + ' created, ' + updated + ' updated, ' + restored + ' restored as inactive';
     try {
-      const entries: unknown = JSON.parse(batchText.trim());
-      if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a JSON array containing at least one phase.');
+      const entries = phaseEntries(batchText);
+      if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a phase object or a non-empty array.');
       const seen = new Set<string>();
       const projects = entries.map((entry, index) => {
         try {
@@ -589,7 +608,7 @@ export default function PriceListEditor({
             if (value && value.trim().toLowerCase() !== selected!.trim().toLowerCase())
               throw new Error('The location in the JSON differs from the selected city or state.');
           }
-          const result = cleanPriceList({ ...parsed, citySlug: city.slug });
+          const result = cleanPriceList({ ...parsed, slug: phaseImportSlug(parsed.projectName, city), citySlug: city.slug });
           if (!result.project) throw new Error(result.errors.join(' '));
           if (seen.has(result.project.slug)) throw new Error('Duplicate project name in this batch.');
           seen.add(result.project.slug);
@@ -635,10 +654,22 @@ export default function PriceListEditor({
   function loadJson() {
     try {
       const imported = parseImport(jsonText);
+      if (chosenCity && ((imported.city && imported.city.trim().toLowerCase() !== chosenCity.name.trim().toLowerCase()) ||
+          (imported.state && imported.state.trim().toLowerCase() !== chosenCity.state.trim().toLowerCase()))) {
+        throw new Error('JSON location differs from the selected city.');
+      }
       const draft = toForm(imported, cities);
       if ((dirty || target.project.projectName) && !window.confirm('Replace the current price-list details with the pasted JSON?')) return;
+      draft.citySlug = form.citySlug || draft.citySlug;
+      draft.slug = target.isNew ? phaseImportSlug(draft.projectName, cities.find(c => c.slug === draft.citySlug)) : target.project.slug;
+      if (!target.isNew) {
+        draft.layout = form.layout;
+        if (!draft.projectName.trim()) draft.projectName = form.projectName;
+        if (!draft.phaseLabel?.trim()) draft.phaseLabel = form.phaseLabel;
+      }
       setForm(draft);
-      setSlugTouched(false);
+      setSingleImport(true);
+      setSlugTouched(!target.isNew);
       setSelectedBlock(null);
       setLayoutHistory({ past: [], future: [] });
       setDirty(true);
@@ -652,16 +683,18 @@ export default function PriceListEditor({
     setSaving(true);
     setError('');
     try {
+      if (singleImport && target.isNew && !chosenCity) throw new Error('Select the city before saving imported JSON.');
       const url = target.isNew ? '/api/admin/price-lists' : `/api/admin/price-lists/${encodeURIComponent(target.project.slug)}`;
       const response = await fetch(url, {
         method: target.isNew ? 'POST' : 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project, isPublished, activeFrom: activeFrom || null, activeUntil: activeUntil || null, pdfDesign: ownDesign }),
+        body: JSON.stringify({ overwriteBatch: singleImport && target.isNew, project, isPublished, activeFrom: activeFrom || null, activeUntil: activeUntil || null, pdfDesign: ownDesign }),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Could not save the price list.');
+      if (!response.ok || !data.success) throw new Error(data.error || 'Could not confirm save.');
       setDirty(false);
-      onSaved(target.isNew ? `Created "${project.projectName}".` : `Saved "${project.projectName}".`);
+      onSaved(data.action === 'restored' ? 'Restored as inactive: ' + project.projectName :
+        data.action === 'updated' ? 'Updated: ' + project.projectName : target.isNew ? `Created "${project.projectName}".` : `Saved "${project.projectName}".`);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -766,7 +799,7 @@ export default function PriceListEditor({
                     {cities.filter(c => c.state === batchState).map(c => <option key={c.slug} value={c.slug}>{c.name}</option>)}
                   </select>
                 </label>
-                <label className={styles.field}>JSON array of phases
+                <label className={styles.field}>One JSON object or an array of phases
                   <textarea disabled={!batchCity} rows={10} value={batchText} spellCheck={false} onChange={e => { setBatchMessage(''); setBatchText(e.target.value); }} />
                 </label>
                 <button type="button" className={styles.secondary} disabled={!batchCity} onClick={checkBatchStatus}>Check saved lists</button>
@@ -777,9 +810,9 @@ export default function PriceListEditor({
               </fieldset>
             </details>
           )}
-          {target.isNew && (
-            <details className={styles.section}>
-              <summary>Add from JSON</summary>
+          <details className={styles.section}>
+              <summary>{target.isNew ? 'Add from JSON' : 'Overwrite from JSON'}</summary>
+              <p className={styles.hint}>{target.isNew ? 'Saving replaces matching URLs in the selected city. Deleted matches return inactive.' : 'Load a full JSON object. Saving replaces the current content and keeps this URL.'}</p>
               <div className={styles.sectionBody}>
                 <label className={styles.field}>Image extraction prompt
                   <textarea ref={promptBox} rows={4} readOnly value={extractionPrompt} />
@@ -796,13 +829,12 @@ export default function PriceListEditor({
                 </button>
                 <p role="status" className={styles.hint}>{importMessage}</p>
               </div>
-            </details>
-          )}
+          </details>
           <details className={styles.section} open>
             <summary>Project details</summary>
             <div className={styles.sectionBody}>
               <div className={styles.grid2}>
-                {text('projectName', 'Project name *', { placeholder: 'Ara Phase-2 Extension' })}
+                {text('projectName', 'Project name *', { placeholder: 'Phase 2 Extension' })}
                 <label className={styles.field}>
                   URL slug *
                   <input
@@ -1153,7 +1185,7 @@ export default function PriceListEditor({
                 Cancel
               </button>
               <button type="button" className={styles.primary} onClick={save} disabled={saving}>
-                {saving ? 'Saving…' : target.isNew ? 'Create price list' : 'Save changes'}
+                {saving ? 'Saving…' : target.isNew ? (singleImport ? 'Create or overwrite' : 'Create price list') : 'Save changes'}
               </button>
             </div>
           </div>

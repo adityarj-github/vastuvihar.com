@@ -1,82 +1,145 @@
-"""Run python3 overwrite_batch.py from the project root."""
+"""Run python3 phase_positions.py from the project root."""
 from pathlib import Path
 import tempfile, shutil
-editor=Path('components/admin/PriceListEditor.tsx')
-api=Path('app/api/admin/price-lists/route.ts')
-if not all(p.is_file() for p in [editor,api]):raise SystemExit('Run from the full project root.')
-a=editor.read_text()
-b=api.read_text()
-def replace_between(src,start,end,body):
-    if src.count(start)!=1:raise SystemExit('Unexpected source version at '+start+'. Nothing changed.')
-    i=src.index(start)
-    return src[:i]+body+src[src.index(end,i):]
-if 'overwriteBatch: true' not in a:
-    if 'if (response.status === 409)' not in a:raise SystemExit('Unknown batch importer. Nothing changed.')
-    a=replace_between(a,'    let existing = 0;', '    try {',"""    let updated = 0;
-    let restored = 0;
-    const counts = () => created + ' created, ' + updated + ' updated, ' + restored + ' restored as inactive';
+manager=Path('components/admin/PriceListsManager.tsx')
+route=Path('app/api/admin/price-lists/route.ts')
+if not all(p.is_file() for p in (manager,route)):
+    raise SystemExit('Run from the full project root.')
+s=manager.read_text()
+r=route.read_text()
+if 'function planPositions(' in s and 'body?.phaseCity' in r:
+    raise SystemExit('Already installed.')
+def change(a,b):
+    global s
+    if s.count(a)!=1: raise SystemExit('Unexpected editor version at '+a[:60]+'. No files changed.')
+    s=s.replace(a,b,1)
+hook='export default function PriceListsManager() {'
+change(hook,"""// Explicit positions take priority. Unassigned phases fill gaps in their current order.
+function planPositions(entries: Entry[], draft: Map<string, string>) {
+  const slots = new Map<number, string>();
+  const free: string[] = [];
+  const original = entries.map(e => e.project.slug);
+  for (const slug of original) {
+    const raw = draft.get(slug);
+    if (!raw) { free.push(slug); continue; }
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 1 || n > entries.length) {
+      return { order: original, error: 'Enter a whole number from 1 to ' + entries.length + '.' };
+    }
+    if (slots.has(n)) return { order: original, error: 'Position ' + n + ' is assigned twice.' };
+    slots.set(n, slug);
+  }
+  let j = 0;
+  return { order: original.map((_, i) => slots.get(i + 1) ?? free[j++]), error: '' };
+}
+
+"""+hook+"""
+  const [positions, setPositions] = useState<Map<string,string>>(() => new Map());
+  function setPosition(slug: string, raw: string) {
+    setPositions(prev => {
+      const next = new Map(prev);
+      if (raw) next.set(slug, raw);
+      else next.delete(slug);
+      return next;
+    });
+  }
+  function clearPositions(entries: Entry[]) {
+    setPositions(prev => {
+      const next = new Map(prev);
+      entries.forEach(e => next.delete(e.project.slug));
+      return next;
+    });
+  }
 """)
-    a=replace_between(a,'      for (const project of projects) {','    } finally {',"""      for (const project of projects) {
-        setBatchMessage('Saving ' + project.projectName + '…');
-        const response = await fetch('/api/admin/price-lists', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ overwriteBatch: true, project, isPublished, activeFrom: activeFrom || null, activeUntil: activeUntil || null, pdfDesign: ownDesign }),
-        });
-        const result = await response.json().catch(() => null);
-        if (!response.ok || !result?.success || result.slug !== project.slug) {
-          throw new Error(project.projectName + ': ' + (result?.error || 'Save unconfirmed (HTTP ' + response.status + ')'));
-        }
-        if (result.action === 'restored') restored++;
-        else if (result.action === 'updated') updated++;
-        else if (response.status === 201) created++;
-        else throw new Error('Unexpected response for ' + project.slug);
-      }
-      onSaved(city.name + ' — ' + counts());
-    } catch (error) {
-      setBatchMessage(counts() + '. ' + (error as Error).message);
-""")
-    a=a.replace("'Will skip: ' + describe(match)","(match.citySlug !== city.slug ? 'Blocked: ' : match.isDeleted ? 'Restore inactive: ' : 'Overwrite: ') + describe(match)").replace('deleted — restore in Deleted','deleted')
-    a=a.replace('Unchecked imports are inactive. Existing URLs, including deleted lists, are skipped. Check with or without JSON.','Unchecked new lists are inactive.')
-    a=a.replace('<summary>Add in batch</summary>','''<summary>Add in batch</summary>
-              <p className={styles.hint}>Matching URLs in this city replace the full list content. Existing visibility and schedules stay unchanged. Deleted matches return as inactive. Missing URLs create new lists.</p>''').replace('Create phase price lists','Create or overwrite price lists')
-if 'body?.overwriteBatch === true' not in b:
-    start='    if (isBuiltInSlug(project.slug) || (await prisma.priceList.findUnique({ where: { slug: project.slug } }))) {'
-    if b.count(start)!=1:raise SystemExit('Unexpected API version. Nothing changed.')
-    b=b.replace(start,start+"""
-      if (body?.overwriteBatch === true) {
-        const slug = project.slug;
-        const prior = (await getAllPriceLists()).find(item => item.project.slug === slug);
-        if (!prior || !city || prior.citySlug !== city.slug) {
-          return jsonError('URL already belongs to another city or has no verified city. Check the existing list.', 409);
-        }
-        const data = JSON.stringify(project);
-        const action = prior.isDeleted ? 'restored' : 'updated';
-        const row = await prisma.priceList.upsert({
+change('const canReorder = !anyFilter;', "const canReorder = !q && url.filter === 'all';")
+change('Showing every match. Clear the filters to reorder phases.',"{canReorder ? 'Enter positions beside phases, then save each city.' : 'Clear search and select All to reorder phases.'}")
+change('    const index = siblings.indexOf(entry);',"""    const index = siblings.indexOf(entry);
+    const editingOrder = Boolean(entry.citySlug) && siblings.some(e => positions.has(e.project.slug));
+    const position = editingOrder ? planPositions(siblings, positions).order.indexOf(p.slug) + 1 : index + 1;""")
+change('            <span className={styles.order}>',"""            <span className={styles.order} style={{alignItems:'center'}}>
+              {entry.citySlug && (
+                <input type="number" min={1} max={siblings.length} step={1} inputMode="numeric"
+                  style={{width:64, padding:'6px', borderRadius:6, border:'1px solid #94a3b8', color:'#172033',
+                    background:positions.has(p.slug) ? '#e0f2fe' : '#fff'}}
+                  aria-label={'Position for ' + p.projectName}
+                  title={'Position 1 to ' + siblings.length + '. Clear to assign automatically.'}
+                  disabled={busy || siblings.length < 2}
+                  value={positions.get(p.slug) ?? ''} placeholder={String(position)}
+                  onChange={event => setPosition(p.slug, event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}
+                />
+              )}""")
+change('disabled={busy || index <= 0}', 'disabled={busy || editingOrder || index <= 0}')
+change('disabled={busy || index < 0 || index === siblings.length - 1}', 'disabled={busy || editingOrder || index < 0 || index === siblings.length - 1}')
+change('                          const cityOpen = isOpen(cityKey);',"""                          const cityOpen = isOpen(cityKey);
+                          const pending = entries.some(e => positions.has(e.project.slug));
+                          const plan = planPositions(entries, positions);""")
+anchor='                                  </span>\n                                </td>\n                              </tr>\n                              {cityOpen ? entries.map(renderRow) : null}'
+change(anchor,"""                                  </span>
+                                  {canReorder && entries.length > 1 && (cityOpen || pending) && (
+                                    <span style={{display:'inline-flex',flexWrap:'wrap',alignItems:'center',gap:8,marginLeft:12}}>
+                                      <button type="button" className={styles.small}
+                                        disabled={busy || !pending || Boolean(plan.error)}
+                                        onClick={() => act(async () => {
+                                          await api('/api/admin/price-lists', 'PATCH', {
+                                            phaseCity: city.slug, order: plan.order,
+                                            previous: entries.map(e => e.project.slug),
+                                          });
+                                          clearPositions(entries);
+                                        }, city.name + ' phase order saved.')}>
+                                        Save order
+                                      </button>
+                                      {pending && <button type="button" className={styles.small} disabled={busy}
+                                        onClick={() => clearPositions(entries)}>Reset</button>}
+                                      {plan.error ? <span role="alert" style={{color:'#b91c1c'}}>{plan.error}</span> :
+                                        <small>1–{entries.length} · Blank positions fill automatically</small>}
+                                    </span>
+                                  )}
+                                </td>
+                              </tr>
+                              {cityOpen ? entries.map(renderRow) : null}""")
+anchor='    const order: unknown[] = Array.isArray(body?.order)'
+if r.count(anchor)!=1:raise SystemExit('Unexpected API version. Nothing changed.')
+r=r.replace(anchor,"""    if (body?.phaseCity !== undefined) {
+      const city = body.phaseCity;
+      if (typeof city !== 'string' || !city || !Array.isArray(body.order) || !Array.isArray(body.previous))
+        return jsonError('Invalid city order.', 400);
+      const all = await getAllPriceLists();
+      const rows = all.filter(e => !e.isDeleted && e.citySlug === city);
+      const before = rows.map(e => e.project.slug);
+      const requested: string[] = body.order;
+      if (before.length !== body.previous.length || before.some((slug, i) => slug !== body.previous[i]))
+        return jsonError('The phase list changed. Refresh before reordering.', 409);
+      if (!before.length || requested.length !== before.length || new Set(requested).size !== before.length ||
+          requested.some(slug => !before.includes(slug))) return jsonError('Invalid phase order.', 400);
+
+      // Reuse this city's slots. If old positions tie, normalize while preserving the other groups.
+      const tied = new Set(rows.map(e => e.sortOrder)).size !== rows.length;
+      const targets = new Map(before.map((slug, i) => [slug, requested[i]] as const));
+      const oldRanks = new Map(all.map(e => [e.project.slug, e.sortOrder] as const));
+      for (const [index, entry] of all.entries()) {
+        const slug = targets.get(entry.project.slug) ?? entry.project.slug;
+        const sortOrder = tied ? index : oldRanks.get(entry.project.slug)!;
+        if (oldRanks.get(slug) === sortOrder) continue;
+        await prisma.priceList.upsert({
           where: { slug },
-          update: {
-            data, updatedBy: admin.email,
-            ...(prior.isDeleted ? { isDeleted: false, isPublished: false } : {}),
-          },
-          create: {
-            slug, data, updatedBy: admin.email, sortOrder: prior.sortOrder,
-            isPublished: !prior.isDeleted && prior.isPublished,
-            activeFrom: prior.activeFrom, activeUntil: prior.activeUntil,
-          },
+          update: { sortOrder, updatedBy: admin.email },
+          create: { slug, data: null, sortOrder, updatedBy: admin.email },
         });
-        revalidatePriceLists();
-        await audit(admin, 'price_list.updated', 'price_list', row.id, { slug, action, batch: true });
-        return NextResponse.json({ success: true, slug, action });
-      }""")
-    b=b.replace('/** Adds a new list. Its slug must not be used by any list, including deleted ones. */','/** Create normally or explicitly replace a same-city batch match. */')
-pending={p:t for p,t in [(editor,a),(api,b)] if p.read_text()!=t}
-if not pending:raise SystemExit('Already installed.')
-backup=Path(tempfile.mkdtemp(prefix='batch-originals-',dir=Path.cwd().parent))
-for p in pending:
+      }
+      revalidatePriceLists();
+      await audit(admin, 'price_list.reordered', 'price_list', undefined, { city, count: requested.length });
+      return NextResponse.json({ success: true });
+    }
+"""+anchor)
+backup=Path(tempfile.mkdtemp(prefix='phase-order-backup-',dir=Path.cwd().parent))
+for p in (manager,route):
     (backup/p).parent.mkdir(parents=True,exist_ok=True)
     shutil.copy2(p,backup/p)
 try:
-    for p,t in pending.items():p.write_text(t)
+    manager.write_text(s)
+    route.write_text(r)
 except BaseException:
-    for p in pending:shutil.copy2(backup/p,p)
+    for p in (manager,route):shutil.copy2(backup/p,p)
     raise
-print('Installed. Backups:',backup)
+print('Installed. Restart Next.js. Backup:',backup)

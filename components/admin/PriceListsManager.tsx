@@ -238,7 +238,43 @@ function DesignView({ lists, initial, onDone }: { lists: Entry[]; initial: PdfTe
   );
 }
 
+// Explicit positions take priority. Unassigned phases fill gaps in their current order.
+function planPositions(entries: Entry[], draft: Map<string, string>) {
+  const slots = new Map<number, string>();
+  const free: string[] = [];
+  const original = entries.map(e => e.project.slug);
+  for (const slug of original) {
+    const raw = draft.get(slug);
+    if (!raw) { free.push(slug); continue; }
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 1 || n > entries.length) {
+      return { order: original, error: 'Enter a whole number from 1 to ' + entries.length + '.' };
+    }
+    if (slots.has(n)) return { order: original, error: 'Position ' + n + ' is assigned twice.' };
+    slots.set(n, slug);
+  }
+  let j = 0;
+  return { order: original.map((_, i) => slots.get(i + 1) ?? free[j++]), error: '' };
+}
+
 export default function PriceListsManager() {
+  const [positions, setPositions] = useState<Map<string,string>>(() => new Map());
+  function setPosition(slug: string, raw: string) {
+    setPositions(prev => {
+      const next = new Map(prev);
+      if (raw) next.set(slug, raw);
+      else next.delete(slug);
+      return next;
+    });
+  }
+  function clearPositions(entries: Entry[]) {
+    setPositions(prev => {
+      const next = new Map(prev);
+      entries.forEach(e => next.delete(e.project.slug));
+      return next;
+    });
+  }
+
   const { data, error, reload } = useLoad<{ lists: Entry[]; template: PdfTemplate; cities: PriceListCity[] }>('/api/admin/price-lists');
   const [url, setUrlState] = useState<UrlState>(DEFAULT_URL);
   const [message, setMessage] = useState('');
@@ -384,7 +420,7 @@ export default function PriceListsManager() {
   const anyFilter = Boolean(q) || url.filter !== 'all' || Boolean(url.state) || Boolean(url.city);
   const selectedShown = shown.filter((entry) => selected.has(entry.project.slug));
   const allShownSelected = shown.length > 0 && selectedShown.length === shown.length;
-  const canReorder = !anyFilter;
+  const canReorder = !q && url.filter === 'all';
   const columns = canReorder ? 8 : 7;
 
   // State › City groups, in the order set under Cities. Empty groups are left out.
@@ -559,6 +595,8 @@ export default function PriceListsManager() {
     const p = entry.project;
     const siblings = notDeleted.filter((item) => item.citySlug === entry.citySlug);
     const index = siblings.indexOf(entry);
+    const editingOrder = Boolean(entry.citySlug) && siblings.some(e => positions.has(e.project.slug));
+    const position = editingOrder ? planPositions(siblings, positions).order.indexOf(p.slug) + 1 : index + 1;
     const note = scheduleNote(entry);
     const expiring = isExpiringSoon(entry, today) && entry.activeUntil ? daysUntil(entry.activeUntil, today) : null;
     return (
@@ -568,14 +606,26 @@ export default function PriceListsManager() {
         </td>
         {canReorder ? (
           <td>
-            <span className={styles.order}>
-              <button type="button" className={styles.iconButton} disabled={busy || index <= 0} onClick={() => reorder(entry, -1)} aria-label={`Move ${p.projectName} up`}>
+            <span className={styles.order} style={{alignItems:'center'}}>
+              {entry.citySlug && (
+                <input type="number" min={1} max={siblings.length} step={1} inputMode="numeric"
+                  style={{width:64, padding:'6px', borderRadius:6, border:'1px solid #94a3b8', color:'#172033',
+                    background:positions.has(p.slug) ? '#e0f2fe' : '#fff'}}
+                  aria-label={'Position for ' + p.projectName}
+                  title={'Position 1 to ' + siblings.length + '. Clear to assign automatically.'}
+                  disabled={busy || siblings.length < 2}
+                  value={positions.get(p.slug) ?? ''} placeholder={String(position)}
+                  onChange={event => setPosition(p.slug, event.target.value)}
+                  onKeyDown={event => { if (event.key === 'Enter') event.preventDefault(); }}
+                />
+              )}
+              <button type="button" className={styles.iconButton} disabled={busy || editingOrder || index <= 0} onClick={() => reorder(entry, -1)} aria-label={`Move ${p.projectName} up`}>
                 ↑
               </button>
               <button
                 type="button"
                 className={styles.iconButton}
-                disabled={busy || index < 0 || index === siblings.length - 1}
+                disabled={busy || editingOrder || index < 0 || index === siblings.length - 1}
                 onClick={() => reorder(entry, 1)}
                 aria-label={`Move ${p.projectName} down`}
               >
@@ -789,7 +839,7 @@ export default function PriceListsManager() {
         </button>
         {anyFilter ? (
           <span className={styles.hint} style={{ margin: 0 }}>
-            Showing every match. Clear the filters to reorder phases.
+            {canReorder ? 'Enter positions beside phases, then save each city.' : 'Clear search and select All to reorder phases.'}
           </span>
         ) : null}
       </div>
@@ -891,6 +941,8 @@ export default function PriceListsManager() {
                       ? cityGroups.map(({ city, entries }) => {
                           const cityKey = `c:${city.slug}`;
                           const cityOpen = isOpen(cityKey);
+                          const pending = entries.some(e => positions.has(e.project.slug));
+                          const plan = planPositions(entries, positions);
                           const allSelected = entries.every((e) => selected.has(e.project.slug));
                           return (
                             <Fragment key={cityKey}>
@@ -911,6 +963,25 @@ export default function PriceListsManager() {
                                     {entries.length} {entries.length === 1 ? 'phase' : 'phases'} · {entries.filter((e) => e.status === 'active').length} active
                                     {city.isActive ? '' : ' · city switched off (hidden on the website)'}
                                   </span>
+                                  {canReorder && entries.length > 1 && (cityOpen || pending) && (
+                                    <span style={{display:'inline-flex',flexWrap:'wrap',alignItems:'center',gap:8,marginLeft:12}}>
+                                      <button type="button" className={styles.small}
+                                        disabled={busy || !pending || Boolean(plan.error)}
+                                        onClick={() => act(async () => {
+                                          await api('/api/admin/price-lists', 'PATCH', {
+                                            phaseCity: city.slug, order: plan.order,
+                                            previous: entries.map(e => e.project.slug),
+                                          });
+                                          clearPositions(entries);
+                                        }, city.name + ' phase order saved.')}>
+                                        Save order
+                                      </button>
+                                      {pending && <button type="button" className={styles.small} disabled={busy}
+                                        onClick={() => clearPositions(entries)}>Reset</button>}
+                                      {plan.error ? <span role="alert" style={{color:'#b91c1c'}}>{plan.error}</span> :
+                                        <small>1–{entries.length} · Blank positions fill automatically</small>}
+                                    </span>
+                                  )}
                                 </td>
                               </tr>
                               {cityOpen ? entries.map(renderRow) : null}
