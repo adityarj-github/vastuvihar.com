@@ -538,7 +538,7 @@ export default function PriceListEditor({
       type Row = {project:{slug:string;projectName:string};citySlug:string|null;status:string;isDeleted:boolean};
       const rows: Row[] = data.lists;
       const describe = (r: Row) => r.project.projectName + ' (' + r.project.slug + ') — ' +
-        (r.isDeleted ? 'deleted — restore in Deleted' : r.status) +
+        (r.isDeleted ? 'deleted' : r.status) +
         (r.citySlug !== city.slug ? ' — assigned to ' + (r.citySlug || 'no city') : '');
       const lines = [city.name + (city.isActive ? '' : ' — city hidden on website')];
       if (batchText.trim()) {
@@ -557,7 +557,7 @@ export default function PriceListEditor({
             if (seen.has(slug)) throw new Error('Repeated URL in batch: ' + slug);
             seen.add(slug);
             const match = rows.find(r => r.project.slug === slug);
-            lines.push(match ? 'Will skip: ' + describe(match) : slug + ' — no existing URL found');
+            lines.push(match ? (match.citySlug !== city.slug ? 'Blocked: ' : match.isDeleted ? 'Restore inactive: ' : 'Overwrite: ') + describe(match) : slug + ' — no existing URL found');
           } catch (err) { lines.push('Entry ' + (index + 1) + ': ' + (err as Error).message); }
         });
       } else {
@@ -575,8 +575,9 @@ export default function PriceListEditor({
     if (!city || saving) return;
     setSaving(true);
     let created = 0;
-    let existing = 0;
-    const skipped: string[] = [];
+    let updated = 0;
+    let restored = 0;
+    const counts = () => created + ' created, ' + updated + ' updated, ' + restored + ' restored as inactive';
     try {
       const entries: unknown = JSON.parse(batchText.trim());
       if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a JSON array containing at least one phase.');
@@ -598,27 +599,23 @@ export default function PriceListEditor({
         }
       });
       for (const project of projects) {
-        setBatchMessage('Importing ' + project.projectName + '…');
+        setBatchMessage('Saving ' + project.projectName + '…');
         const response = await fetch('/api/admin/price-lists', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ project, isPublished, activeFrom: activeFrom || null, activeUntil: activeUntil || null, pdfDesign: ownDesign }),
+          body: JSON.stringify({ overwriteBatch: true, project, isPublished, activeFrom: activeFrom || null, activeUntil: activeUntil || null, pdfDesign: ownDesign }),
         });
-        if (response.status === 409) { existing++; skipped.push(project.slug); continue; }
-        if (!response.ok) {
-          const detail = await response.json().catch(() => ({}));
-          throw new Error(project.projectName + ': ' + (detail.error || response.statusText));
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result?.success || result.slug !== project.slug) {
+          throw new Error(project.projectName + ': ' + (result?.error || 'Save unconfirmed (HTTP ' + response.status + ')'));
         }
-        const confirmation = await response.json().catch(() => null);
-        if (response.status !== 201 || !confirmation?.success || confirmation.slug !== project.slug)
-          throw new Error('Save unconfirmed for ' + project.slug + '. Check saved lists before retrying.');
-        created++;
+        if (result.action === 'restored') restored++;
+        else if (result.action === 'updated') updated++;
+        else if (response.status === 201) created++;
+        else throw new Error('Unexpected response for ' + project.slug);
       }
-      const summary = city.name + ': ' + created + (isPublished ? ' created (check schedule)' : ' created as inactive') +
-        (existing ? '. Skipped existing URLs: ' + skipped.join(', ') : '');
-      if (!created) setBatchMessage(summary + '. Use Check saved lists to see their status.');
-      else onSaved(summary);
+      onSaved(city.name + ' — ' + counts());
     } catch (error) {
-      setBatchMessage(created + ' created, ' + existing + ' skipped. ' + (error as Error).message);
+      setBatchMessage(counts() + '. ' + (error as Error).message);
     } finally {
       setSaving(false);
     }
@@ -755,6 +752,7 @@ export default function PriceListEditor({
           {target.isNew && (
             <details className={styles.section}>
               <summary>Add in batch</summary>
+              <p className={styles.hint}>Matching URLs in this city replace the full list content. Existing visibility and schedules stay unchanged. Deleted matches return as inactive. Missing URLs create new lists.</p>
               <fieldset className={styles.sectionBody} disabled={saving}>
                 <label className={styles.field}>State
                   <select value={batchState} onChange={e => { setBatchMessage(''); setBatchState(e.target.value); setBatchCity(''); }}>
@@ -773,8 +771,8 @@ export default function PriceListEditor({
                 </label>
                 <button type="button" className={styles.secondary} disabled={!batchCity} onClick={checkBatchStatus}>Check saved lists</button>
                 <label><input type="checkbox" checked={isPublished} onChange={e => setIsPublished(e.target.checked)} /> Publish new lists (subject to schedule)</label>
-                <p className={styles.hint}>Unchecked imports are inactive. Existing URLs, including deleted lists, are skipped. Check with or without JSON.</p>
-                <button type="button" className={styles.secondary} disabled={!batchCity || !batchText.trim()} onClick={createPhaseBatch}>Create phase price lists</button>
+                <p className={styles.hint}>Unchecked new lists are inactive.</p>
+                <button type="button" className={styles.secondary} disabled={!batchCity || !batchText.trim()} onClick={createPhaseBatch}>Create or overwrite price lists</button>
                 <p role="status" style={{whiteSpace:'pre-wrap'}}>{batchMessage}</p>
               </fieldset>
             </details>

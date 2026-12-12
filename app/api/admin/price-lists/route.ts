@@ -33,7 +33,7 @@ export async function GET(request: Request) {
   }
 }
 
-/** Adds a new list. Its slug must not be used by any list, including deleted ones. */
+/** Create normally or explicitly replace a same-city batch match. */
 export async function POST(request: Request) {
   const { admin, response } = await requirePermission(request, 'pricelists:manage');
   if (!admin) return response;
@@ -49,6 +49,30 @@ export async function POST(request: Request) {
     if (cityProblems.length) return jsonError(cityProblems.join(' '), 400);
 
     if (isBuiltInSlug(project.slug) || (await prisma.priceList.findUnique({ where: { slug: project.slug } }))) {
+      if (body?.overwriteBatch === true) {
+        const slug = project.slug;
+        const prior = (await getAllPriceLists()).find(item => item.project.slug === slug);
+        if (!prior || !city || prior.citySlug !== city.slug) {
+          return jsonError('URL already belongs to another city or has no verified city. Check the existing list.', 409);
+        }
+        const data = JSON.stringify(project);
+        const action = prior.isDeleted ? 'restored' : 'updated';
+        const row = await prisma.priceList.upsert({
+          where: { slug },
+          update: {
+            data, updatedBy: admin.email,
+            ...(prior.isDeleted ? { isDeleted: false, isPublished: false } : {}),
+          },
+          create: {
+            slug, data, updatedBy: admin.email, sortOrder: prior.sortOrder,
+            isPublished: !prior.isDeleted && prior.isPublished,
+            activeFrom: prior.activeFrom, activeUntil: prior.activeUntil,
+          },
+        });
+        revalidatePriceLists();
+        await audit(admin, 'price_list.updated', 'price_list', row.id, { slug, action, batch: true });
+        return NextResponse.json({ success: true, slug, action });
+      }
       return jsonError('Another price list already uses this URL slug.', 409);
     }
 

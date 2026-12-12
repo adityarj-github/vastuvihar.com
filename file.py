@@ -1,82 +1,82 @@
-"""Run from the project root. Adds a read-only batch status check."""
+"""Run python3 overwrite_batch.py from the project root."""
 from pathlib import Path
-import shutil, tempfile
-path=Path('components/admin/PriceListEditor.tsx')
-s=path.read_text()
-if 'async function checkBatchStatus()' in s:
-    raise SystemExit('Already installed.')
-def change(old,new):
-    global s
-    if s.count(old)!=1: raise SystemExit('Editor version differs. No changes made: '+old[:50])
-    s=s.replace(old,new)
-anchor='  async function createPhaseBatch() {'
-change(anchor,r'''  async function checkBatchStatus() {
-    const city = cities.find(c => c.slug === batchCity && c.state === batchState);
-    if (!city || saving) return;
-    setSaving(true);
-    setBatchMessage('Checking saved lists…');
-    try {
-      const response = await fetch('/api/admin/price-lists', { cache: 'no-store' });
-      const data = await response.json().catch(() => null);
-      if (!response.ok || !data?.success || !Array.isArray(data.lists))
-        throw new Error(data?.error || 'Cannot read saved lists. Check your session and refresh.');
-      type Row = {project:{slug:string;projectName:string};citySlug:string|null;status:string;isDeleted:boolean};
-      const rows: Row[] = data.lists;
-      const describe = (r: Row) => r.project.projectName + ' (' + r.project.slug + ') — ' +
-        (r.isDeleted ? 'deleted — restore in Deleted' : r.status) +
-        (r.citySlug !== city.slug ? ' — assigned to ' + (r.citySlug || 'no city') : '');
-      const lines = [city.name + (city.isActive ? '' : ' — city hidden on website')];
-      if (batchText.trim()) {
-        const entries: unknown = JSON.parse(batchText.trim());
-        if (!Array.isArray(entries) || !entries.length) throw new Error('Paste a non-empty JSON array.');
-        const seen = new Set<string>();
-        entries.forEach((entry, index) => {
-          try {
-            const parsed = parseImport(JSON.stringify(entry));
-            if ((parsed.city && parsed.city.trim().toLowerCase() !== city.name.trim().toLowerCase()) ||
-                (parsed.state && parsed.state.trim().toLowerCase() !== city.state.trim().toLowerCase()))
-              throw new Error('Location differs from selection.');
-            const result = cleanPriceList({...parsed, citySlug: city.slug});
-            if (!result.project) throw new Error(result.errors.join(' '));
-            const slug = result.project.slug;
-            if (seen.has(slug)) throw new Error('Repeated URL in batch: ' + slug);
-            seen.add(slug);
-            const match = rows.find(r => r.project.slug === slug);
-            lines.push(match ? 'Will skip: ' + describe(match) : slug + ' — no existing URL found');
-          } catch (err) { lines.push('Entry ' + (index + 1) + ': ' + (err as Error).message); }
+import tempfile, shutil
+editor=Path('components/admin/PriceListEditor.tsx')
+api=Path('app/api/admin/price-lists/route.ts')
+if not all(p.is_file() for p in [editor,api]):raise SystemExit('Run from the full project root.')
+a=editor.read_text()
+b=api.read_text()
+def replace_between(src,start,end,body):
+    if src.count(start)!=1:raise SystemExit('Unexpected source version at '+start+'. Nothing changed.')
+    i=src.index(start)
+    return src[:i]+body+src[src.index(end,i):]
+if 'overwriteBatch: true' not in a:
+    if 'if (response.status === 409)' not in a:raise SystemExit('Unknown batch importer. Nothing changed.')
+    a=replace_between(a,'    let existing = 0;', '    try {',"""    let updated = 0;
+    let restored = 0;
+    const counts = () => created + ' created, ' + updated + ' updated, ' + restored + ' restored as inactive';
+""")
+    a=replace_between(a,'      for (const project of projects) {','    } finally {',"""      for (const project of projects) {
+        setBatchMessage('Saving ' + project.projectName + '…');
+        const response = await fetch('/api/admin/price-lists', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ overwriteBatch: true, project, isPublished, activeFrom: activeFrom || null, activeUntil: activeUntil || null, pdfDesign: ownDesign }),
         });
-      } else {
-        const matches = rows.filter(r => r.citySlug === city.slug || r.project.projectName.toLowerCase().startsWith(city.name.toLowerCase() + ' '));
-        lines.push(...matches.map(describe));
-        if (!matches.length) lines.push('No matching saved lists found.');
+        const result = await response.json().catch(() => null);
+        if (!response.ok || !result?.success || result.slug !== project.slug) {
+          throw new Error(project.projectName + ': ' + (result?.error || 'Save unconfirmed (HTTP ' + response.status + ')'));
+        }
+        if (result.action === 'restored') restored++;
+        else if (result.action === 'updated') updated++;
+        else if (response.status === 201) created++;
+        else throw new Error('Unexpected response for ' + project.slug);
       }
-      setBatchMessage(lines.join('\n'));
-    } catch (err) { setBatchMessage((err as Error).message); }
-    finally { setSaving(false); }
-  }
-
-'''+anchor)
-change('                <p role="status">{batchMessage}</p>', '''                <p role="status" style={{whiteSpace:'pre-wrap'}}>{batchMessage}</p>''')
-anchor='                <button type="button" className={styles.secondary} disabled={!batchCity || !batchText.trim()}'
-change(anchor,'''                <button type="button" className={styles.secondary} disabled={!batchCity} onClick={checkBatchStatus}>Check saved lists</button>
-                <label><input type="checkbox" checked={isPublished} onChange={e => setIsPublished(e.target.checked)} /> Publish new lists (subject to schedule)</label>
-                <p className={styles.hint}>Unchecked imports are inactive. Existing URLs, including deleted lists, are skipped. Check with or without JSON.</p>
-'''+anchor)
-change('    let existing = 0;', '    let existing = 0;\n    const skipped: string[] = [];')
-change('if (response.status === 409) { existing++; continue; }','if (response.status === 409) { existing++; skipped.push(project.slug); continue; }')
-change('        created++;',"""        const confirmation = await response.json().catch(() => null);
-        if (response.status !== 201 || !confirmation?.success || confirmation.slug !== project.slug)
-          throw new Error('Save unconfirmed for ' + project.slug + '. Check saved lists before retrying.');
-        created++;""")
-change("      onSaved(city.name + ': ' + created + ' created, ' + existing + ' existing URLs skipped.');","""      const summary = city.name + ': ' + created + (isPublished ? ' created (check schedule)' : ' created as inactive') +
-        (existing ? '. Skipped existing URLs: ' + skipped.join(', ') : '');
-      if (!created) setBatchMessage(summary + '. Use Check saved lists to see their status.');
-      else onSaved(summary);""")
-for old,new in [('setBatchState(e.target.value);', 'setBatchMessage(\'\'); setBatchState(e.target.value);'),('onChange={e => setBatchCity(e.target.value)}','onChange={e => { setBatchMessage(\'\'); setBatchCity(e.target.value); }}'),('onChange={e => setBatchText(e.target.value)}','onChange={e => { setBatchMessage(\'\'); setBatchText(e.target.value); }}')]:change(old,new)
-backup=Path(tempfile.mkdtemp(prefix='batch-check-',dir=Path.cwd().parent))/path.name
-shutil.copy2(path,backup)
-try: path.write_text(s)
+      onSaved(city.name + ' — ' + counts());
+    } catch (error) {
+      setBatchMessage(counts() + '. ' + (error as Error).message);
+""")
+    a=a.replace("'Will skip: ' + describe(match)","(match.citySlug !== city.slug ? 'Blocked: ' : match.isDeleted ? 'Restore inactive: ' : 'Overwrite: ') + describe(match)").replace('deleted — restore in Deleted','deleted')
+    a=a.replace('Unchecked imports are inactive. Existing URLs, including deleted lists, are skipped. Check with or without JSON.','Unchecked new lists are inactive.')
+    a=a.replace('<summary>Add in batch</summary>','''<summary>Add in batch</summary>
+              <p className={styles.hint}>Matching URLs in this city replace the full list content. Existing visibility and schedules stay unchanged. Deleted matches return as inactive. Missing URLs create new lists.</p>''').replace('Create phase price lists','Create or overwrite price lists')
+if 'body?.overwriteBatch === true' not in b:
+    start='    if (isBuiltInSlug(project.slug) || (await prisma.priceList.findUnique({ where: { slug: project.slug } }))) {'
+    if b.count(start)!=1:raise SystemExit('Unexpected API version. Nothing changed.')
+    b=b.replace(start,start+"""
+      if (body?.overwriteBatch === true) {
+        const slug = project.slug;
+        const prior = (await getAllPriceLists()).find(item => item.project.slug === slug);
+        if (!prior || !city || prior.citySlug !== city.slug) {
+          return jsonError('URL already belongs to another city or has no verified city. Check the existing list.', 409);
+        }
+        const data = JSON.stringify(project);
+        const action = prior.isDeleted ? 'restored' : 'updated';
+        const row = await prisma.priceList.upsert({
+          where: { slug },
+          update: {
+            data, updatedBy: admin.email,
+            ...(prior.isDeleted ? { isDeleted: false, isPublished: false } : {}),
+          },
+          create: {
+            slug, data, updatedBy: admin.email, sortOrder: prior.sortOrder,
+            isPublished: !prior.isDeleted && prior.isPublished,
+            activeFrom: prior.activeFrom, activeUntil: prior.activeUntil,
+          },
+        });
+        revalidatePriceLists();
+        await audit(admin, 'price_list.updated', 'price_list', row.id, { slug, action, batch: true });
+        return NextResponse.json({ success: true, slug, action });
+      }""")
+    b=b.replace('/** Adds a new list. Its slug must not be used by any list, including deleted ones. */','/** Create normally or explicitly replace a same-city batch match. */')
+pending={p:t for p,t in [(editor,a),(api,b)] if p.read_text()!=t}
+if not pending:raise SystemExit('Already installed.')
+backup=Path(tempfile.mkdtemp(prefix='batch-originals-',dir=Path.cwd().parent))
+for p in pending:
+    (backup/p).parent.mkdir(parents=True,exist_ok=True)
+    shutil.copy2(p,backup/p)
+try:
+    for p,t in pending.items():p.write_text(t)
 except BaseException:
-    shutil.copy2(backup,path)
+    for p in pending:shutil.copy2(backup/p,p)
     raise
-print('Installed. Backup:',backup)
+print('Installed. Backups:',backup)
