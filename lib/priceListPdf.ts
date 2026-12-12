@@ -21,7 +21,7 @@ import {
   type PdfTemplate,
   type PriceListProject,
   type PriceListSpec,
-  orderedPriceColumns, shopModelHeading,
+  unitAreas, detailColumns, orderedPriceColumns, shopModelHeading,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
 
@@ -128,6 +128,7 @@ function pdfMeasurement(value: string) {
 
 function unitColumns(title: string, items: Unit[], t: PdfTemplate, shop = false) {
   const L = t.labels;
+  items = items.map(unitAreas);
   const has = (key: keyof Unit) => items.some((item) => item[key]);
   const sub = L.areaUnit || undefined;
   const cols: Array<Col & { get: (u: Unit) => string | undefined }> = [
@@ -139,7 +140,9 @@ function unitColumns(title: string, items: Unit[], t: PdfTemplate, shop = false)
   });
   if (has('carpetArea')) cols.push({ label: L.carpetAreaColumn, sub, weight: 1, get: (u) => u.carpetArea });
   if (has('builtUpArea')) cols.push({ label: L.builtUpAreaColumn, sub, weight: 0.9, get: (u) => u.builtUpArea });
+  if (has('superBuiltUpArea')) cols.push({ label: 'S.B.A.', sub, weight: 1, get: u => u.superBuiltUpArea });
   if (has('landArea')) cols.push({ label: L.landAreaColumn, sub, weight: 1, get: (u) => u.landArea });
+  for (const field of detailColumns(items)) cols.push({ ...field, weight: 1.15 });
   for (const field of orderedPriceColumns(items, L)) cols.push({ ...field, weight: 1.15 });
 
   return {

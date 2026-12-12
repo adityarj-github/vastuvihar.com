@@ -5,7 +5,7 @@ import { BreadcrumbJsonLd } from '@/components/JsonLd';
 import styles from './price-list-detail.module.css';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPublicPriceList } from '@/lib/priceLists';
-import { orderedPriceColumns, shopModelHeading, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';
+import { unitAreas, detailColumns, orderedPriceColumns, shopModelHeading, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';
 import DownloadPriceListButton from './DownloadPriceListButton';
 
 // Lists are edited in the admin panel, so each request reads the current version.
@@ -58,6 +58,9 @@ function DataTable({
 }) {
   if (!items?.length) return null;
 
+  items = items.map(unitAreas);
+  const details = detailColumns(items);
+  const hasSba = items.some(item => item.superBuiltUpArea);
   const hasModel = items.some((item) => item.model);
   const hasCarpet = items.some((item) => item.carpetArea);
   const hasBuiltUp = items.some((item) => item.builtUpArea);
@@ -79,7 +82,9 @@ function DataTable({
               {hasModel && <th scope="col">{title === 'Shops' ? shopModelHeading(items, 'Model') : 'Model'}</th>}
               {hasCarpet && <th scope="col">Carpet Area</th>}
               {hasBuiltUp && <th scope="col">Built-up Area</th>}
+              {hasSba && <th scope="col">S.B.A.</th>}
               {hasLand && <th scope="col">Land Area</th>}
+              {details.map(field => <th scope="col" key={field.label}>{field.label}</th>)}
               {prices.map((field, i) => <th scope="col" key={i}>{field.label}</th>)}
             </tr>
           </thead>
@@ -110,6 +115,7 @@ function DataTable({
                     )}
                   </td>
                 )}
+                {hasSba && <td>{item.superBuiltUpArea || '—'} {item.superBuiltUpArea && /^[\d,.]+$/.test(item.superBuiltUpArea) && <span className={styles.areaUnit}>sq.ft.</span>}</td>}
                 {hasLand && (
                   <td>
                     {item.landArea ? (
@@ -121,6 +127,7 @@ function DataTable({
                     )}
                   </td>
                 )}
+                {details.map(field => <td key={field.label}>{field.get(item) || '—'}</td>)}
                 {prices.map((field, i) => (
                   <td className={styles.priceCell} key={i}>{formatPrice(field.get(item))}</td>
                 ))}

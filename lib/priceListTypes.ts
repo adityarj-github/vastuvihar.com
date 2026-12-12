@@ -8,6 +8,8 @@ export type PriceListUnit = {
   model?: string;
   carpetArea?: string;
   builtUpArea?: string;
+  superBuiltUpArea?: string;
+  fields?: { name: string; value: string }[];
   landArea?: string;
   deluxePrice?: string;
   luxuryPrice?: string;
@@ -618,6 +620,35 @@ function cleanNamedPrices(raw: unknown, errors: string[], unit: string): NamedPr
   return prices.length ? prices : undefined;
 }
 
+function cleanUnitFields(raw: unknown, errors: string[], unit: string): NamedPrice[] | undefined {
+  if (raw === undefined) return;
+  if (!Array.isArray(raw) || raw.length > MAX_ROWS) {
+    errors.push(unit + ': fields must be an array of up to ' + MAX_ROWS + ' fields.');
+    return;
+  }
+  const fields: NamedPrice[] = [];
+  const seen = new Set<string>();
+  for (const field of raw) {
+    if (!isObject(field) || typeof field.name !== 'string' || typeof field.value !== 'string' ||
+        field.name.length > SHORT || field.value.length > SHORT) {
+      errors.push(unit + ': each field needs a text name and value up to ' + SHORT + ' characters.');
+      continue;
+    }
+    const name = cleanText(field.name, SHORT);
+    const value = cleanText(field.value, SHORT);
+    if (!visibleValue(value)) continue;
+    if (!name || !value) {
+      errors.push(unit + ': enter both a field name and a value.');
+      continue;
+    }
+    const key = priceKey(name);
+    if (seen.has(key)) errors.push(unit + ': duplicate field name "' + name + '".');
+    seen.add(key);
+    fields.push({ name, value });
+  }
+  return fields.length ? fields : undefined;
+}
+
 function units(value: unknown, errors: string[]): PriceListUnit[] {
   return list(value)
     .filter(isObject)
@@ -626,11 +657,14 @@ function units(value: unknown, errors: string[]): PriceListUnit[] {
       model: optional(u.model),
       carpetArea: optional(u.carpetArea),
       builtUpArea: optional(u.builtUpArea),
+      superBuiltUpArea: optional(u.superBuiltUpArea),
+      fields: cleanUnitFields(u.fields, errors, cleanText(u.name, SHORT) || 'Unnamed unit'),
       landArea: optional(u.landArea),
       deluxePrice: optional(u.deluxePrice),
       luxuryPrice: optional(u.luxuryPrice),
       prices: cleanNamedPrices(u.prices, errors, cleanText(u.name, SHORT) || 'Unnamed unit'),
     }))
+    .map(unitAreas)
     .filter((u) => u.name);
 }
 
@@ -1042,4 +1076,43 @@ export function shopModelHeading(items: PriceListUnit[], fallback: string) {
   const models = items.map(u => u.model?.trim() || '').filter(Boolean);
   const count = models.filter(v => /\d[^a-z]*[x×✕]\s*\d/i.test(v) || /\d\s*(?:ft|feet).*[x×✕]\s*\d/i.test(v)).length;
   return !count ? fallback : count === models.length ? 'Dimensions' : 'Model / Dimensions';
+}
+
+
+function visibleValue(raw?: string) {
+  const text = String(raw ?? '').trim();
+  return /^(?:[-–—]+|n\.?\s*\/?\s*a\.?|not available|null)$/i.test(text) ? '' : text;
+}
+
+/** Recognize only clearly labelled measurements from earlier imports. */
+export function unitAreas(row: PriceListUnit): PriceListUnit {
+  let sba = visibleValue(row.superBuiltUpArea);
+  const standard = (raw?: string) => visibleValue(raw).replace(/^(0+(?:\.0+)?)\s*(?:sq\.?\s*ft\.?)?$/i, '') || undefined;
+  const fields = (row.fields || []).filter(field => {
+    if (!/^(?:s\.?\s*b\.?\s*a\.?|super[\s-]*built[\s-]*up(?: area)?)$/i.test(field.name.trim())) return true;
+    const value = standard(field.value);
+    if (value && sba && value !== sba) return true;
+    if (value) sba = value;
+    return false;
+  });
+  const model = visibleValue(row.model).replace(/(?:^|\s+)s\.?\s*b\.?\s*a\.?\s*[:=]?\s*([\d,]+(?:\.\d+)?)\s*(?:sq\.?\s*ft\.?|ft²)?$/i,
+    (whole: string, value: string) => {
+      if (sba && sba !== value) return whole;
+      sba = value;
+      return '';
+    }).trim();
+  return {...row, model: model || undefined, carpetArea: standard(row.carpetArea),
+    builtUpArea: standard(row.builtUpArea), superBuiltUpArea: standard(sba), landArea: standard(row.landArea),
+    fields: fields.length ? fields : undefined};
+}
+
+export function detailColumns(rows: PriceListUnit[]) {
+  const labels = new Map<string,string>();
+  for (const row of rows) for (const f of row.fields || []) {
+    const key = priceKey(f.name);
+    if (key && visibleValue(f.value) && !labels.has(key)) labels.set(key, f.name.trim());
+  }
+  return Array.from(labels, ([key,label]) => ({
+    label, get: (u: PriceListUnit) => visibleValue(u.fields?.find(f => priceKey(f.name) === key)?.value),
+  }));
 }

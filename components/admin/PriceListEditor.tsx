@@ -22,6 +22,7 @@ import {
   type PriceListParking,
   type PriceListProject,
   type PriceListSpec,
+  unitAreas,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
 import DesignPanel from './DesignPanel';
@@ -65,10 +66,10 @@ function toForm(p: PriceListProject, cities: PriceListCity[]): Form {
   return {
     ...rest,
     citySlug: resolveCitySlug(p, cities) ?? undefined,
-    bungalows: p.bungalows || [],
-    flats: p.flats || [],
-    flatTables: (p.flatTables || []).map((table) => ({ id: table.id || newFlatTableId(), title: table.title, units: table.units || [] })),
-    shops: p.shops || [],
+    bungalows: (p.bungalows || []).map(unitAreas),
+    flats: (p.flats || []).map(unitAreas),
+    flatTables: (p.flatTables || []).map((table) => ({ id: table.id || newFlatTableId(), title: table.title, units: (table.units || []).map(unitAreas) })),
+    shops: (p.shops || []).map(unitAreas),
     parking: (p.parking || []).map((item) => ({ ...item, price: item.price == null ? undefined : String(item.price) })),
     paymentSchedules: (p.paymentSchedules || []).map((s) => ({ title: s.title, steps: s.steps.map(stripNumber) })),
     specifications: p.specifications || [],
@@ -98,7 +99,7 @@ function toProject(f: Form): PriceListProject {
 
 
 // The prompt and validator use the same field template.
-const importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', landArea: '', deluxePrice: '', luxuryPrice: '', prices: [{ name: '', value: '' }] };
+const importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', superBuiltUpArea: '', fields: [{ name: '', value: '' }], landArea: '', deluxePrice: '', luxuryPrice: '', prices: [{ name: '', value: '' }] };
 const importSpec = { particular: '', deluxe: '', luxury: '' };
 const importShape = {
   projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',
@@ -130,6 +131,8 @@ const extractionPrompt = [
   'If there is no phase, use the printed project identifier or distinct list title. If none is present leave both names blank for manual entry. Never invent a phase. Put city and state only in their own fields when clearly printed.',
   'Use the field template below. Repeated objects illustrate row structure. Use [] for absent sections.',
   'Preserve row order, language, dates, currency, Indian digit grouping and units. Keep all values as strings.',
+  'Keep S.B.A. (Super Built-up Area) in superBuiltUpArea and B.U.A. in builtUpArea. Use square feet as numeric strings without unit suffixes. Never copy one into the other. If only S.B.A. is printed, leave builtUpArea empty. Never put S.B.A. in model.',
+  'For other non-price columns use fields on each unit, for example "fields":[{"name":"Balcony Area (sq.ft.)","value":"45"}]. Keep the original label and units. Omit missing fields. Use [] if none. Put extra prices and charges only in prices.',
   'Use empty strings for missing or unreadable text. Never invent prices, contact details or dates.',
   'Use deluxePrice for Deluxe or a single unlabeled unit price and luxuryPrice for Luxury. Use deluxe for a single specification grade.',
   'For every other named price or charge on a bungalow, flat, additional flat table unit or shop, use prices in that row. Preserve each printed column name exactly. Example: "prices":[{"name":"Economy","value":"28,00,000"},{"name":"OOC Charge","value":"50,000"}].',
@@ -317,10 +320,10 @@ function RowsEditor<T extends Record<string, unknown>>({
                   </td>
                   {columns.map((col) => (
                     <td key={col.key}>
-                      {col.key === 'prices' ? (
-                        <NamedPrices
+                      {col.key === 'prices' || col.key === 'fields' ? (
+                        <NamedPrices custom={col.key === 'fields'}
                           fields={(row[col.key] as PriceListUnit['prices']) || []}
-                          onChange={prices => onChange(rows.map((item, i) => i === index ? { ...item, prices } : item))}
+                          onChange={prices => onChange(rows.map((item, i) => i === index ? { ...item, [col.key]: prices } : item))}
                         />
                       ) : (
                       <input
@@ -359,7 +362,8 @@ function RowsEditor<T extends Record<string, unknown>>({
   );
 }
 
-function NamedPrices({ fields, onChange }: {
+function NamedPrices({ fields, onChange, custom }: {
+  custom: boolean;
   fields: NonNullable<PriceListUnit['prices']>;
   onChange: (next: NonNullable<PriceListUnit['prices']>) => void;
 }) {
@@ -369,19 +373,19 @@ function NamedPrices({ fields, onChange }: {
         <div key={i} style={{ display: 'flex', gap: 6 }}>
           {(['name', 'value'] as const).map(key => (
             <input key={key} className={styles.cellInput} style={{ minWidth: 130 }}
-              aria-label={'Price ' + key + ' ' + (i + 1)}
-              placeholder={key === 'name' ? 'OOC Charge' : '50,000'}
+              aria-label={(custom ? 'Field ' : 'Price ') + key + ' ' + (i + 1)}
+              placeholder={custom ? (key === 'name' ? 'Field name' : 'Value') : (key === 'name' ? 'OOC Charge' : '50,000')}
               value={field[key]}
               onChange={e => onChange(fields.map((item, j) =>
                 i === j ? { ...item, [key]: e.target.value } : item))}
             />
           ))}
-          <button type="button" className={styles.iconButton} aria-label={'Remove price ' + (i + 1)}
+          <button type="button" className={styles.iconButton} aria-label={(custom ? 'Remove field ' : 'Remove price ') + (i + 1)}
             onClick={() => onChange(fields.filter((_, j) => i !== j))}>×</button>
         </div>
       ))}
       <button type="button" className={styles.small}
-        onClick={() => onChange([...fields, { name: '', value: '' }])}>+ Add price</button>
+        onClick={() => onChange([...fields, { name: '', value: '' }])}>+ Add {custom ? 'field' : 'price'}</button>
     </div>
   );
 }
@@ -390,11 +394,13 @@ const UNIT_COLUMNS: Column<PriceListUnit>[] = [
   { key: 'name', label: 'Name', wide: true, placeholder: 'Kaveri 4 BHK' },
   { key: 'model', label: 'Model' },
   { key: 'carpetArea', label: 'Carpet (sq.ft.)' },
-  { key: 'builtUpArea', label: 'Built-up (sq.ft.)' },
+  { key: 'builtUpArea', label: 'B.U.A. (sq.ft.)' },
+  { key: 'superBuiltUpArea', label: 'S.B.A. (sq.ft.)' },
   { key: 'landArea', label: 'Land (sq.ft.)' },
   { key: 'deluxePrice', label: 'Deluxe / price', placeholder: '56,50,000' },
   { key: 'luxuryPrice', label: 'Luxury price' },
   { key: 'prices', label: 'Named prices & charges' },
+  { key: 'fields', label: 'Other fields' },
 ];
 
 const SPEC_COLUMNS: Column<PriceListSpec>[] = [
