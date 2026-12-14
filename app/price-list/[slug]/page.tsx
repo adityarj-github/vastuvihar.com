@@ -5,7 +5,7 @@ import { BreadcrumbJsonLd } from '@/components/JsonLd';
 import styles from './price-list-detail.module.css';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPublicPriceList } from '@/lib/priceLists';
-import { homeUnit, unitAreas, detailColumns, orderedPriceColumns, shopModelHeading, type PriceListUnit, type PriceListProject } from '@/lib/priceListTypes';
+import { homeUnit, unitAreas, detailColumns, orderedPriceColumns, shopModelHeading, type PriceListUnit, specificationGrades, type PriceListProject } from '@/lib/priceListTypes';
 import DownloadPriceListButton from './DownloadPriceListButton';
 
 // Lists are edited in the admin panel, so each request reads the current version.
@@ -191,9 +191,9 @@ export default async function PriceListDetailPage({ params }: PageProps) {
   ].filter(Boolean);
 
   const specs = project.specifications || [];
-  const hasLuxurySpec = specs.some((item) => item.luxury);
+  const grades = specificationGrades(specs);
   const specMid = Math.ceil(specs.length / 2);
-  const specColumns = specs.length > 1 ? [specs.slice(0, specMid), specs.slice(specMid)] : specs.length ? [specs] : [];
+  const specColumns = !grades.length ? [] : specs.length > 1 && grades.length < 3 ? [specs.slice(0, specMid), specs.slice(specMid)] : specs.length ? [specs] : [];
 
   return (
     <PageLayout route="price-list-detail">
@@ -266,7 +266,7 @@ export default async function PriceListDetailPage({ params }: PageProps) {
             </div>
           </section>
 
-          {specColumns.length ? (
+          {specColumns.length || (specs.length && project.specificationNote) ? (
             <section className={styles.dataSection}>
               <div className={styles.sectionTitleRow}>
                 <h2 className={styles.headPrice}>Specifications</h2>
@@ -274,21 +274,19 @@ export default async function PriceListDetailPage({ params }: PageProps) {
 
               <div className={`${styles.specGrid} ${specColumns.length === 1 ? styles.specGridSingle : ''}`}>
                 {specColumns.map((rows, colIndex) => (
-                  <div className={styles.tableShell} key={`spec-col-${colIndex}`}>
+                  <div className={styles.tableShell} style={{overflowX: "auto"}} key={`spec-col-${colIndex}`}>
                     <table className={styles.table}>
                       <thead>
                         <tr>
                           <th scope="col">Particular</th>
-                          <th scope="col">{hasLuxurySpec ? 'Deluxe' : 'Specification'}</th>
-                          {hasLuxurySpec && <th scope="col">Luxury</th>}
+                          {grades.map(g => <th key={g.key} scope="col">{g.label}</th>)}
                         </tr>
                       </thead>
                       <tbody>
                         {rows.map((item, index) => (
                           <tr key={`${item.particular}-${colIndex}-${index}`}>
                             <th scope="row">{item.particular}</th>
-                            <td>{item.deluxe || '—'}</td>
-                            {hasLuxurySpec && <td>{item.luxury || '—'}</td>}
+                            {grades.map(g => <td key={g.key}>{item[g.key]?.trim() || '—'}</td>)}
                           </tr>
                         ))}
                       </tbody>

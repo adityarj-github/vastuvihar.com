@@ -20,7 +20,7 @@ import {
   type BlockStyle,
   type PdfTemplate,
   type PriceListProject,
-  type PriceListSpec,
+  specificationGrades,
   homeUnit, unitAreas, detailColumns, orderedPriceColumns, shopModelHeading,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
@@ -475,15 +475,18 @@ function render(doc: jsPDF, p: PriceListProject, t: PdfTemplate, k: number, page
       }
       case 'specifications': {
         if (!p.specifications?.length) return y;
+        const grades = specificationGrades(p.specifications);
+        if (!grades.length && !p.specificationNote) return y;
         y = drawRibbon(doc, c, x, y, title || L.specificationHeading, (S.ribbon / 11) * 12 * kk, kk, w) + 3 * kk;
         const indent = 4 * kk;
-        // Flat-only projects list a single specification; drop the empty Luxury column then.
-        const specs: PriceListSpec[] = p.specifications;
-        const twoGrades = specs.some((s) => s.luxury);
-        const rows = twoGrades
-          ? [[L.particularColumn, L.deluxeColumn, L.luxuryColumn], ...specs.map((s) => [s.particular, s.deluxe || '-', s.luxury || '-'])]
-          : [[L.particularColumn, L.specificationColumn], ...specs.map((s) => [s.particular, s.deluxe || '-'])];
-        y = drawSpecTable(doc, c, x + indent, y, w - indent, rows, twoGrades ? [1, 1.3, 1.6] : [1, 2], z.spec);
+        const rows = [
+          [L.particularColumn, ...grades.map(g => g.key === 'deluxe' ? L.deluxeColumn : g.key === 'luxury' ? L.luxuryColumn : g.label)],
+          ...p.specifications.map(row => [row.particular, ...grades.map(g => row[g.key]?.trim() || '-')]),
+        ];
+        if (grades.length) {
+          const weights = [1, ...grades.map(g => grades.length === 1 ? 2 : g.weight)];
+          y = drawSpecTable(doc, c, x + indent, y, w - indent, rows, weights, z.spec);
+        }
 
         if (p.specificationNote) {
           const pad = 2 * kk;

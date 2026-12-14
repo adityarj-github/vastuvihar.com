@@ -100,7 +100,7 @@ function toProject(f: Form): PriceListProject {
 
 // The prompt and validator use the same field template.
 const importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', superBuiltUpArea: '', fields: [{ name: '', value: '' }], landArea: '', deluxePrice: '', luxuryPrice: '', prices: [{ name: '', value: '' }] };
-const importSpec = { particular: '', deluxe: '', luxury: '' };
+const importSpec = { particular: '', economy: '', deluxe: '', luxury: '' };
 const importShape = {
   projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',
   siteAddress: '', contactPhones: '', email: '', bookingStatus: '',
@@ -125,6 +125,8 @@ function phaseEntries(raw: string): unknown[] {
 }
 
 const extractionPrompt = [
+  'SPECIFICATIONS: Transcribe each residential specification row into specifications with particular, economy, deluxe and luxury in that order. Map by the printed header even if only one grade appears. Use deluxe only for an unlabeled generic specification. Keep an explicit N/A as text. Leave missing cells empty. Never move Economy specifications to notes, prices or specificationNote. Keep shopSpecifications separate.',
+  'Example specification row: {"particular":"Flooring","economy":"Only PCC","deluxe":"24 x 24 Tiles","luxury":"24 x 48 Tiles"}. Use actual source values.',
   'The PDF design supplies the footer. Omit footerMessage entirely. Do not copy footer greetings, slogans, helplines or website branding into notes or other fields. Keep actual legal terms and project contact details.',
   "Transcribe the supplied Vastu Vihar price-list images into valid JSON. Return only JSON, without Markdown, comments or explanations. Use the template below as the allowed structure. Keep every scalar value a double-quoted string. Use [] for absent lists and \"\" for absent text. Never copy example amounts or invent missing facts.",
   "",
@@ -167,7 +169,7 @@ const extractionPrompt = [
   "{\"flatPriceHeading\":\"Deluxe\",\"flats\":[{\"name\":\"Ganga 2 BHK Flat 1st Floor\",\"deluxePrice\":\"20,00,000\"}],\"flatTables\":[{\"title\":\"1 BHK\",\"priceHeading\":\"Luxury\",\"units\":[{\"name\":\"Nano 1 BHK Flat 1st Floor\",\"luxuryPrice\":\"13,00,000\"}]},{\"title\":\"3 BHK\",\"priceHeading\":\"Auto\",\"units\":[{\"name\":\"Aditi 3 BHK Flat 1st Floor\",\"deluxePrice\":\"32,00,000\",\"luxuryPrice\":\"35,00,000\"}]},{\"title\":\"2 BHK Extension\",\"priceHeading\":\"Price\",\"units\":[{\"name\":\"Ganga 2 BHK Flat 2nd Floor\",\"deluxePrice\":\"19,00,000\"}]}]}",
   "",
   "OTHER SECTIONS",
-  "Preserve dates, addresses, phone numbers, email, booking details, schedules, specifications, parking and notes exactly as printed. Keep each payment schedule with its own ordered steps. Remove only list numbering from steps and notes. Use deluxe for a single specification grade. Preserve additional specification grades verbatim in specificationNote if the template has no dedicated key. Do not infer dates, fix contradictory amounts or silently discard unusual charges.",
+  "Preserve dates, addresses, phone numbers, email, booking details, schedules, specifications, parking and notes exactly as printed. Keep each payment schedule with its own ordered steps. Remove only list numbering from steps and notes. Use deluxe for an unlabeled single specification column. Preserve grades beyond Economy, Deluxe and Luxury in specificationNote. Do not infer dates, fix contradictory amounts or silently discard unusual charges.",
   "",
   "Before returning, check every row and column against the image. Verify each value belongs to its original heading, empty sections contain no dummy rows, and all quotation marks inside values are escaped.",
   "",
@@ -473,9 +475,21 @@ const UNIT_COLUMNS: Column<PriceListUnit>[] = [
   { key: 'fields', label: 'Other fields' },
 ];
 
+// Only recover the exact pair of notes produced by the earlier Alipurduar import.
+const alipurNotes = ["Economy specifications: Structure – R.C.C. Frame; wall – 5” brick work; flooring – only PCC; kitchen top – only piping work; AC points – only consult wiring, no fitting.", "Economy specifications marked N/A: wall interior and exterior, bathroom tiles, kitchen wall tiles, CP fitting, door frame, door shutter, windows, stair railing, stair top and electric fitting."];
+const alipurEconomy: Record<string,string> = {"structure": "R.C.C. Frame", "wall": "5” Brick Work", "flooring": "Only PCC", "wall interior": "N/A", "wall exterior": "N/A", "bathroom tiles": "N/A", "kitchen wall tiles": "N/A", "kitchen top": "Only Piping Work", "cp fitting": "N/A", "door frame": "N/A", "door shutter": "N/A", "windows": "N/A", "stair railing": "N/A", "stair top": "N/A", "no. of ac points": "Only Consult wiring no fitting", "electric fitting": "N/A"};
+function alipurRows(rows: PriceListSpec[], notes: string[]) {
+  if (!alipurNotes.every(note => notes.includes(note))) return null;
+  const keys = rows.map(row => row.particular.trim().toLowerCase());
+  if (!Object.keys(alipurEconomy).every(key => keys.filter(k => k === key).length === 1)) return null;
+  return rows.map((row,i) => !row.economy?.trim() && Object.prototype.hasOwnProperty.call(alipurEconomy, keys[i])
+    ? {...row, economy: alipurEconomy[keys[i]]} : row);
+}
+
 const SPEC_COLUMNS: Column<PriceListSpec>[] = [
   { key: 'particular', label: 'Particular', placeholder: 'Flooring' },
-  { key: 'deluxe', label: 'Deluxe (or the only grade)', wide: true },
+  { key: 'economy', label: 'Economy', wide: true },
+  { key: 'deluxe', label: 'Deluxe', wide: true },
   { key: 'luxury', label: 'Luxury', wide: true },
 ];
 
@@ -1223,7 +1237,13 @@ export default function PriceListEditor({
           <details className={styles.section}>
             <summary>Specifications</summary>
             <div className={styles.sectionBody}>
-              <p className={styles.hint}>Fill only the first grade column for a single-grade list. The Luxury column is then hidden.</p>
+              <p className={styles.hint}>Fill the available grades. Empty grade columns are hidden in the PDF and on the website.</p>
+              {!usesCity('notes') && alipurRows(form.specifications, form.notes) && (
+                <button type="button" className={styles.small} onClick={() => {
+                  const specifications = alipurRows(form.specifications, form.notes);
+                  if (specifications) update({specifications, notes: form.notes.filter(n => !alipurNotes.includes(n))});
+                }}>Restore Alipurduar Economy specifications from notes</button>
+              )}
               <RowsEditor
                 rows={form.specifications}
                 columns={SPEC_COLUMNS}

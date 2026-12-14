@@ -16,7 +16,7 @@ export type PriceListUnit = {
   prices?: NamedPrice[];
 };
 
-export type PriceListSpec = { particular: string; deluxe?: string; luxury?: string };
+export type PriceListSpec = { particular: string; economy?: string; deluxe?: string; luxury?: string };
 
 /** An extra flat table with its own title, for example "Nano Flat" next to "2 BHK Flat". */
 export type PriceListFlatTable = {
@@ -684,7 +684,7 @@ function units(value: unknown, errors: string[], shop = false): PriceListUnit[] 
 function specs(value: unknown): PriceListSpec[] {
   return list(value)
     .filter(isObject)
-    .map((s) => ({ particular: cleanText(s.particular, SHORT), deluxe: optional(s.deluxe, LONG), luxury: optional(s.luxury, LONG) }))
+    .map((s) => ({ particular: cleanText(s.particular, SHORT), economy: optional(s.economy, LONG), deluxe: optional(s.deluxe, LONG), luxury: optional(s.luxury, LONG) }))
     .filter((s) => s.particular);
 }
 
@@ -1164,4 +1164,14 @@ export function homeUnit(raw: PriceListUnit): PriceListUnit {
     return false;
   });
   return {...row, name, model: undefined, fields: fields?.length ? fields : undefined};
+}
+
+
+export function specificationGrades(rows: PriceListSpec[]) {
+  const grades = [
+    {key: 'economy', label: 'Economy', weight: 1.35},
+    {key: 'deluxe', label: 'Deluxe', weight: 1.3},
+    {key: 'luxury', label: 'Luxury', weight: 1.6},
+  ] as const;
+  return grades.filter(({key}) => rows.some(row => row[key]?.trim()));
 }
