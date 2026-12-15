@@ -5,7 +5,7 @@ import { BreadcrumbJsonLd } from '@/components/JsonLd';
 import styles from './price-list-detail.module.css';
 import { createPageMetadata } from '@/lib/metadata';
 import { getPublicPriceList } from '@/lib/priceLists';
-import { homeUnit, unitAreas, detailColumns, orderedPriceColumns, shopModelHeading, type PriceListUnit, specificationGrades, type PriceListProject } from '@/lib/priceListTypes';
+import { homeUnit, unitAreas, detailColumns, orderedPriceColumns, shopModelHeading, type PriceListUnit, mergeFlatLuxury, specificationGrades, type PriceListProject } from '@/lib/priceListTypes';
 import DownloadPriceListButton from './DownloadPriceListButton';
 
 // Lists are edited in the admin panel, so each request reads the current version.
@@ -190,7 +190,7 @@ export default async function PriceListDetailPage({ params }: PageProps) {
     ) : null,
   ].filter(Boolean);
 
-  const specs = project.specifications || [];
+  const specs = mergeFlatLuxury(project.specifications || []);
   const grades = specificationGrades(specs);
   const specMid = Math.ceil(specs.length / 2);
   const specColumns = !grades.length ? [] : specs.length > 1 && grades.length < 3 ? [specs.slice(0, specMid), specs.slice(specMid)] : specs.length ? [specs] : [];

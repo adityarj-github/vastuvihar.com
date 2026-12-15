@@ -16,7 +16,7 @@ export type PriceListUnit = {
   prices?: NamedPrice[];
 };
 
-export type PriceListSpec = { particular: string; economy?: string; deluxe?: string; luxury?: string };
+export type PriceListSpec = { particular: string; economy?: string; deluxe?: string; luxury?: string; flatLuxury?: string };
 
 /** An extra flat table with its own title, for example "Nano Flat" next to "2 BHK Flat". */
 export type PriceListFlatTable = {
@@ -684,7 +684,7 @@ function units(value: unknown, errors: string[], shop = false): PriceListUnit[] 
 function specs(value: unknown): PriceListSpec[] {
   return list(value)
     .filter(isObject)
-    .map((s) => ({ particular: cleanText(s.particular, SHORT), economy: optional(s.economy, LONG), deluxe: optional(s.deluxe, LONG), luxury: optional(s.luxury, LONG) }))
+    .map((s) => ({ particular: cleanText(s.particular, SHORT), economy: optional(s.economy, LONG), deluxe: optional(s.deluxe, LONG), luxury: optional(s.luxury, LONG), flatLuxury: optional(s.flatLuxury, LONG) }))
     .filter((s) => s.particular);
 }
 
@@ -739,7 +739,7 @@ export function cleanPriceList(input: unknown): { project?: PriceListProject; er
       .filter(isObject)
       .map((s) => ({ title: cleanText(s.title, SHORT), steps: lines(s.steps) }))
       .filter((s) => s.title || s.steps.length),
-    specifications: specs(input.specifications),
+    specifications: mergeFlatLuxury(specs(input.specifications)),
     specificationNote: optional(input.specificationNote, LONG),
     shopSpecifications: specs(input.shopSpecifications),
     notes: lines(input.notes),
@@ -1167,11 +1167,32 @@ export function homeUnit(raw: PriceListUnit): PriceListUnit {
 }
 
 
+
+// Older imports kept the Flat Luxury column as separate Flat – rows.
+export function mergeFlatLuxury(rows: PriceListSpec[]): PriceListSpec[] {
+  const result = rows.slice();
+  const removed = new Set<number>();
+  const name = (row: PriceListSpec) => row.particular.trim().toLowerCase();
+  rows.forEach((row,i) => {
+    const match = /^flat\s+[–—-]\s+(.+)$/.exec(name(row));
+    if (!match || !row.luxury?.trim() || row.deluxe?.trim() || row.economy?.trim() || row.flatLuxury?.trim()) return;
+    const targets = rows.filter(r => name(r) === match[1]);
+    if (targets.length !== 1 || /^flat\s+[–—-]\s+/.test(match[1])) return;
+    const j = rows.indexOf(targets[0]);
+    const old = result[j].flatLuxury?.trim();
+    if (old && old !== row.luxury.trim()) return;
+    result[j] = {...result[j], flatLuxury: row.luxury};
+    removed.add(i);
+  });
+  return result.filter((_,i) => !removed.has(i));
+}
+
 export function specificationGrades(rows: PriceListSpec[]) {
   const grades = [
     {key: 'economy', label: 'Economy', weight: 1.35},
     {key: 'deluxe', label: 'Deluxe', weight: 1.3},
     {key: 'luxury', label: 'Luxury', weight: 1.6},
+    {key: 'flatLuxury', label: 'Flat Luxury', weight: 1.55},
   ] as const;
   return grades.filter(({key}) => rows.some(row => row[key]?.trim()));
 }

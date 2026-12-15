@@ -21,7 +21,7 @@ import {
   type PriceListLayout,
   type PriceListParking,
   type PriceListProject,
-  type PriceListSpec,
+  mergeFlatLuxury, type PriceListSpec,
   homeUnit, unitAreas,
   type PriceListUnit,
 } from '@/lib/priceListTypes';
@@ -72,7 +72,7 @@ function toForm(p: PriceListProject, cities: PriceListCity[]): Form {
     shops: (p.shops || []).map(unitAreas),
     parking: (p.parking || []).map((item) => ({ ...item, price: item.price == null ? undefined : String(item.price) })),
     paymentSchedules: (p.paymentSchedules || []).map((s) => ({ title: s.title, steps: s.steps.map(stripNumber) })),
-    specifications: p.specifications || [],
+    specifications: mergeFlatLuxury(p.specifications || []),
     shopSpecifications: p.shopSpecifications || [],
     notes: (p.notes || []).map(stripNumber),
   };
@@ -100,7 +100,7 @@ function toProject(f: Form): PriceListProject {
 
 // The prompt and validator use the same field template.
 const importUnit = { name: '', model: '', carpetArea: '', builtUpArea: '', superBuiltUpArea: '', fields: [{ name: '', value: '' }], landArea: '', deluxePrice: '', luxuryPrice: '', prices: [{ name: '', value: '' }] };
-const importSpec = { particular: '', economy: '', deluxe: '', luxury: '' };
+const importSpec = { particular: '', economy: '', deluxe: '', luxury: '', flatLuxury: '' };
 const importShape = {
   projectName: '', city: '', state: '', phaseLabel: '', effectiveDate: '', officeAddress: '',
   siteAddress: '', contactPhones: '', email: '', bookingStatus: '',
@@ -125,8 +125,8 @@ function phaseEntries(raw: string): unknown[] {
 }
 
 const extractionPrompt = [
-  'SPECIFICATIONS: Transcribe each residential specification row into specifications with particular, economy, deluxe and luxury in that order. Map by the printed header even if only one grade appears. Use deluxe only for an unlabeled generic specification. Keep an explicit N/A as text. Leave missing cells empty. Never move Economy specifications to notes, prices or specificationNote. Keep shopSpecifications separate.',
-  'Example specification row: {"particular":"Flooring","economy":"Only PCC","deluxe":"24 x 24 Tiles","luxury":"24 x 48 Tiles"}. Use actual source values.',
+  "SPECIFICATIONS: Use one row per printed particular. Map headers in order Economy, Deluxe, Luxury, Flat Luxury to economy, deluxe, luxury, flatLuxury respectively, even when some headers are missing. For Flat Luxury or Luxury (Flat), use flatLuxury on the same row, never luxury, a separate Flat – row, prices or notes. Leave missing cells empty. Preserve printed None and N/A as text. Use deluxe for an unlabeled single specification. Keep shopSpecifications separate. Preserve other unsupported specification grades with their headings in specificationNote.",
+  "Example specification row: {\"particular\":\"Structure\",\"economy\":\"\",\"deluxe\":\"R.C.C. Frame\",\"luxury\":\"R.C.C. Frame\",\"flatLuxury\":\"Frame\"}. Use actual source values.",
   'The PDF design supplies the footer. Omit footerMessage entirely. Do not copy footer greetings, slogans, helplines or website branding into notes or other fields. Keep actual legal terms and project contact details.',
   "Transcribe the supplied Vastu Vihar price-list images into valid JSON. Return only JSON, without Markdown, comments or explanations. Use the template below as the allowed structure. Keep every scalar value a double-quoted string. Use [] for absent lists and \"\" for absent text. Never copy example amounts or invent missing facts.",
   "",
@@ -491,6 +491,7 @@ const SPEC_COLUMNS: Column<PriceListSpec>[] = [
   { key: 'economy', label: 'Economy', wide: true },
   { key: 'deluxe', label: 'Deluxe', wide: true },
   { key: 'luxury', label: 'Luxury', wide: true },
+  { key: 'flatLuxury', label: 'Flat Luxury', wide: true },
 ];
 
 const SHOP_SPEC_COLUMNS: Column<PriceListSpec>[] = [
