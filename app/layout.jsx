@@ -78,6 +78,11 @@ export default function RootLayout({ children }) {
         {gtmId && (
           <script id="google-tag" dangerouslySetInnerHTML={{ __html: gtmSnippet(gtmId, CONSENT_STORAGE_KEY, NOTICE_VERSION) }} />
         )}
+        <meta name="author" content="Technoculture Building Centre Pvt. Ltd." />
+        <meta name="developer" content="Daya Shankar" />
+        <meta name="developer-linkedin" content="https://in.linkedin.com/in/dayashanknar" />
+        <meta name="team-lead" content="Anuj Kumar" />
+        <meta name="backend-developer" content="Aditya" />
       </head>
       <body className="theme-spaciaz elementor-default elementor-kit-4">
         <JsonLd data={siteJsonLd} />
